@@ -1,7 +1,6 @@
 # git-iter
 
-[![CI](https://github.com/berquerant/git-iter-go/actions/workflows/test.yml/badge.svg)](https://github.com/berquerant/git-iter-go/actions/workflows/test.yml)
-[![Lint](https://github.com/berquerant/git-iter-go/actions/workflows/lint.yml/badge.svg)](https://github.com/berquerant/git-iter-go/actions/workflows/lint.yml)
+[![CI](https://github.com/berquerant/git-iter-go/actions/workflows/ci.yml/badge.svg)](https://github.com/berquerant/git-iter-go/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 `git-iter` is a high-performance CLI tool to discover, search, and run commands concurrently across multiple local git repositories.
