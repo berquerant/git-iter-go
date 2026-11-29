@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-
 func TestNoRepoSource(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -318,13 +317,7 @@ func TestSubcommands_Help(t *testing.T) {
 			subcmd:       "mcp",
 			wantContains: []string{"--enable-do", "git_iter_do", "--enable-get", "git_iter_get"},
 		},
-		{
-			name:         "worktree remove help",
-			subcmd:       "worktree remove",
-			wantContains: []string{"-d", "--delete", "-D", "-f", "--force"},
-		},
 	}
-
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -337,7 +330,6 @@ func TestSubcommands_Help(t *testing.T) {
 			c.SetArgs(append(strings.Fields(tt.subcmd), "--help"))
 			err := c.ExecuteContext(context.Background())
 			require.NoError(t, err)
-
 
 			out := stdout.String()
 			for _, want := range tt.wantContains {
@@ -420,45 +412,3 @@ func TestInvalidRegexFlags(t *testing.T) {
 		})
 	}
 }
-
-func TestWorktreeCmd(t *testing.T) {
-	reposRoot := t.TempDir()
-	wtRoot := filepath.Join(reposRoot, "git-worktree")
-	repo1 := testutil.MakeGitRepo(t, reposRoot, filepath.Join("org", "repo1"))
-	wt1 := testutil.MakeGitRepo(t, wtRoot, filepath.Join("org", "repo1", "feat-1"))
-	wt2 := testutil.MakeGitRepo(t, wtRoot, filepath.Join("org", "repo1", "feat-2"))
-
-	t.Run("worktree list --all and -a", func(t *testing.T) {
-		for _, flag := range []string{"--all", "-a"} {
-			var stdout, stderr bytes.Buffer
-			c := cmd.NewRootCmd()
-			c.SetOut(&stdout)
-			c.SetErr(&stderr)
-			c.SetArgs([]string{"-r", reposRoot, "--sort", "worktree", "list", flag})
-			require.NoError(t, c.ExecuteContext(context.Background()))
-			assert.Equal(t, wt1+"\n"+wt2+"\n", stdout.String())
-		}
-	})
-
-	t.Run("worktree list defaults to current repo", func(t *testing.T) {
-		t.Chdir(repo1)
-		var stdout, stderr bytes.Buffer
-		c := cmd.NewRootCmd()
-		c.SetOut(&stdout)
-		c.SetErr(&stderr)
-		c.SetArgs([]string{"-r", reposRoot, "--sort", "worktree", "list"})
-		require.NoError(t, c.ExecuteContext(context.Background()))
-		assert.Equal(t, wt1+"\n"+wt2+"\n", stdout.String())
-	})
-
-	t.Run("worktree list --repo with --all", func(t *testing.T) {
-		var stdout, stderr bytes.Buffer
-		c := cmd.NewRootCmd()
-		c.SetOut(&stdout)
-		c.SetErr(&stderr)
-		c.SetArgs([]string{"-r", reposRoot, "wt", "ls", "--repo", "-a"})
-		require.NoError(t, c.ExecuteContext(context.Background()))
-		assert.Equal(t, repo1+"\n", stdout.String())
-	})
-}
-

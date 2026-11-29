@@ -53,13 +53,12 @@ func TestMcpServer_ListTools(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	t.Run("list tools with do, get, and worktree enabled", func(t *testing.T) {
+	t.Run("list tools with do and get enabled", func(t *testing.T) {
 		clientSession := setupMcpClientSession(
 			t,
 			cfg,
 			iterMcp.WithEnableDo(true),
 			iterMcp.WithEnableGet(true),
-			iterMcp.WithEnableWorktree(true),
 		)
 		res, err := clientSession.ListTools(ctx, nil)
 		require.NoError(t, err)
@@ -71,10 +70,6 @@ func TestMcpServer_ListTools(t *testing.T) {
 		}
 
 		assert.Contains(t, toolNames, "git_iter_list")
-		assert.Contains(t, toolNames, "git_iter_worktree_list")
-		assert.Contains(t, toolNames, "git_iter_worktree_add")
-		assert.Contains(t, toolNames, "git_iter_worktree_remove")
-		assert.Contains(t, toolNames, "git_iter_worktree_prune")
 		assert.Contains(t, toolNames, "git_iter_do")
 		assert.Contains(t, toolNames, "git_iter_get")
 		assert.Contains(t, toolNames, "git_iter_grep")
@@ -94,12 +89,8 @@ func TestMcpServer_ListTools(t *testing.T) {
 		}
 
 		assert.Contains(t, toolNames, "git_iter_list")
-		assert.Contains(t, toolNames, "git_iter_worktree_list")
 		assert.NotContains(t, toolNames, "git_iter_do")
 		assert.NotContains(t, toolNames, "git_iter_get")
-		assert.NotContains(t, toolNames, "git_iter_worktree_add")
-		assert.NotContains(t, toolNames, "git_iter_worktree_remove")
-		assert.NotContains(t, toolNames, "git_iter_worktree_prune")
 	})
 }
 
@@ -276,75 +267,5 @@ func TestMcpServer_DoAndGetTools(t *testing.T) {
 		})
 		require.NoError(t, err)
 		assert.True(t, res.IsError)
-	})
-}
-
-func TestMcpServer_WorktreeTools(t *testing.T) {
-	t.Parallel()
-
-	tmpDir := t.TempDir()
-	repo1 := testutil.MakeGitRepo(t, tmpDir, "repo1")
-
-	wtTmpDir := t.TempDir()
-	wt1 := testutil.MakeGitRepo(t, wtTmpDir, filepath.Join("repo1", "wt-feat"))
-
-	cfg := &config.Config{
-		ReposRoot: tmpDir,
-		MaxProcs:  1,
-	}
-	clientSession := setupMcpClientSession(t, cfg, iterMcp.WithEnableWorktree(true))
-	ctx := context.Background()
-
-	t.Run("call git_iter_worktree_list", func(t *testing.T) {
-		res, err := clientSession.CallTool(ctx, &mcpsdk.CallToolParams{
-			Name:      "git_iter_worktree_list",
-			Arguments: map[string]any{"worktree_root": wtTmpDir},
-		})
-		require.NoError(t, err)
-		out := decodeToolResult[iterMcp.WorktreeListToolOutput](t, res)
-		require.Len(t, out.Repositories, 1)
-		assert.Equal(t, wt1, out.Repositories[0].RepoAbsPath)
-	})
-
-	t.Run("call git_iter_worktree_list with repo=true", func(t *testing.T) {
-		res, err := clientSession.CallTool(ctx, &mcpsdk.CallToolParams{
-			Name:      "git_iter_worktree_list",
-			Arguments: map[string]any{"worktree_root": wtTmpDir, "repo": true},
-		})
-		require.NoError(t, err)
-		out := decodeToolResult[iterMcp.WorktreeListToolOutput](t, res)
-		require.Len(t, out.Repositories, 1)
-		assert.Equal(t, repo1, out.Repositories[0].RepoAbsPath)
-	})
-
-	t.Run("call git_iter_worktree_prune dry_run", func(t *testing.T) {
-		res, err := clientSession.CallTool(ctx, &mcpsdk.CallToolParams{
-			Name: "git_iter_worktree_prune",
-			Arguments: map[string]any{
-				"worktree_root": wtTmpDir,
-				"all":           true,
-				"dry_run":       true,
-			},
-		})
-		require.NoError(t, err)
-		out := decodeToolResult[iterMcp.WorktreePruneToolOutput](t, res)
-		require.Len(t, out.Results, 1)
-		assert.Equal(t, repo1, out.Results[0].RepoAbsPath)
-	})
-
-	t.Run("call git_iter_worktree_add and remove with invalid branch", func(t *testing.T) {
-		addRes, err := clientSession.CallTool(ctx, &mcpsdk.CallToolParams{
-			Name:      "git_iter_worktree_add",
-			Arguments: map[string]any{"repo_dir": repo1, "branch": "-invalid"},
-		})
-		require.NoError(t, err)
-		assert.True(t, addRes.IsError)
-
-		rmRes, err := clientSession.CallTool(ctx, &mcpsdk.CallToolParams{
-			Name:      "git_iter_worktree_remove",
-			Arguments: map[string]any{"repo_dir": repo1, "branch": "-invalid"},
-		})
-		require.NoError(t, err)
-		assert.True(t, rmRes.IsError)
 	})
 }
