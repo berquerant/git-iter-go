@@ -26,6 +26,12 @@ func RegisterDo(server *mcpsdk.Server, cfg *config.Config) {
 	mcpsdk.AddTool(server, &mcpsdk.Tool{
 		Name:        "git_iter_do",
 		Description: "Run an arbitrary command in each matching repository and return exit codes, stdout, and stderr",
+		Annotations: &mcpsdk.ToolAnnotations{
+			ReadOnlyHint:    false,
+			DestructiveHint: new(true),
+			IdempotentHint:  false,
+			OpenWorldHint:   new(true),
+		},
 	}, func(
 		ctx context.Context,
 		_ *mcpsdk.CallToolRequest,

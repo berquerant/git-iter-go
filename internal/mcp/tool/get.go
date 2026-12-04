@@ -27,6 +27,12 @@ func RegisterGet(server *mcpsdk.Server, cfg *config.Config) {
 	mcpsdk.AddTool(server, &mcpsdk.Tool{
 		Name:        "git_iter_get",
 		Description: "Resolve or clone a git repository by URI under the root directory, or list discovered repositories if URI is omitted",
+		Annotations: &mcpsdk.ToolAnnotations{
+			ReadOnlyHint:    false,
+			DestructiveHint: new(false),
+			IdempotentHint:  true,
+			OpenWorldHint:   new(true),
+		},
 	}, func(
 		ctx context.Context,
 		_ *mcpsdk.CallToolRequest,

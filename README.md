@@ -202,7 +202,7 @@ git-iter -r ~/src mcp --enable-do --enable-get
 
 ## Development
 
-Requires Go 1.24+ and [mise](https://mise.jdx.dev/).
+Requires Go 1.27+ and [mise](https://mise.jdx.dev/).
 
 ```bash
 # Run lint, test, and build (default)
