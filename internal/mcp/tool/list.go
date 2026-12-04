@@ -40,6 +40,7 @@ func RegisterList(server *mcpsdk.Server, cfg *config.Config) {
 	mcpsdk.AddTool(server, &mcpsdk.Tool{
 		Name:        "git_iter_list",
 		Description: "Discover and list git repositories under the configured or specified root directory",
+		Annotations: readOnlyToolAnnotations(),
 	}, func(
 		ctx context.Context,
 		_ *mcpsdk.CallToolRequest,

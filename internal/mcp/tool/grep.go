@@ -29,6 +29,7 @@ func RegisterGrep(server *mcpsdk.Server, cfg *config.Config) {
 	mcpsdk.AddTool(server, &mcpsdk.Tool{
 		Name:        "git_iter_grep",
 		Description: "Run git grep across matching repositories with prefixed output paths",
+		Annotations: readOnlyToolAnnotations(),
 	}, func(
 		ctx context.Context,
 		_ *mcpsdk.CallToolRequest,

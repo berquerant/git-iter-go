@@ -44,6 +44,14 @@ func decodeToolResult[T any](t *testing.T, res *mcpsdk.CallToolResult) T {
 	return out
 }
 
+func readOnlyToolAnnotations() *mcpsdk.ToolAnnotations {
+	return &mcpsdk.ToolAnnotations{
+		ReadOnlyHint:   true,
+		IdempotentHint: true,
+		OpenWorldHint:  new(false),
+	}
+}
+
 func TestMcpServer_ListTools(t *testing.T) {
 	t.Parallel()
 
@@ -64,33 +72,66 @@ func TestMcpServer_ListTools(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, res)
 
-		var toolNames []string
-		for _, tool := range res.Tools {
-			toolNames = append(toolNames, tool.Name)
+		wantAnnotations := map[string]*mcpsdk.ToolAnnotations{
+			"git_iter_list":     readOnlyToolAnnotations(),
+			"git_iter_grep":     readOnlyToolAnnotations(),
+			"git_iter_ls_files": readOnlyToolAnnotations(),
+			"git_iter_status":   readOnlyToolAnnotations(),
+			"git_iter_diff":     readOnlyToolAnnotations(),
+			"git_iter_do": {
+				ReadOnlyHint:    false,
+				DestructiveHint: new(true),
+				IdempotentHint:  false,
+				OpenWorldHint:   new(true),
+			},
+			"git_iter_get": {
+				ReadOnlyHint:    false,
+				DestructiveHint: new(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   new(true),
+			},
 		}
 
-		assert.Contains(t, toolNames, "git_iter_list")
-		assert.Contains(t, toolNames, "git_iter_do")
-		assert.Contains(t, toolNames, "git_iter_get")
-		assert.Contains(t, toolNames, "git_iter_grep")
-		assert.Contains(t, toolNames, "git_iter_ls_files")
-		assert.Contains(t, toolNames, "git_iter_status")
-		assert.Contains(t, toolNames, "git_iter_diff")
+		gotTools := make(map[string]*mcpsdk.Tool, len(res.Tools))
+		for _, tool := range res.Tools {
+			gotTools[tool.Name] = tool
+		}
+		assert.Len(t, gotTools, len(wantAnnotations))
+		for name, want := range wantAnnotations {
+			tool, ok := gotTools[name]
+			if assert.True(t, ok, "expected tool %s", name) {
+				assert.Equal(t, want, tool.Annotations, "annotations mismatch for %s", name)
+			}
+		}
 	})
 
 	t.Run("list tools with mutating tools disabled by default", func(t *testing.T) {
 		cSession := setupMcpClientSession(t, cfg)
 		res, err := cSession.ListTools(ctx, nil)
 		require.NoError(t, err)
+		require.NotNil(t, res)
 
-		var toolNames []string
-		for _, tool := range res.Tools {
-			toolNames = append(toolNames, tool.Name)
+		wantAnnotations := map[string]*mcpsdk.ToolAnnotations{
+			"git_iter_list":     readOnlyToolAnnotations(),
+			"git_iter_grep":     readOnlyToolAnnotations(),
+			"git_iter_ls_files": readOnlyToolAnnotations(),
+			"git_iter_status":   readOnlyToolAnnotations(),
+			"git_iter_diff":     readOnlyToolAnnotations(),
 		}
 
-		assert.Contains(t, toolNames, "git_iter_list")
-		assert.NotContains(t, toolNames, "git_iter_do")
-		assert.NotContains(t, toolNames, "git_iter_get")
+		gotTools := make(map[string]*mcpsdk.Tool, len(res.Tools))
+		for _, tool := range res.Tools {
+			gotTools[tool.Name] = tool
+		}
+		assert.Len(t, gotTools, len(wantAnnotations))
+		assert.NotContains(t, gotTools, "git_iter_do")
+		assert.NotContains(t, gotTools, "git_iter_get")
+		for name, want := range wantAnnotations {
+			tool, ok := gotTools[name]
+			if assert.True(t, ok, "expected tool %s", name) {
+				assert.Equal(t, want, tool.Annotations, "annotations mismatch for %s", name)
+			}
+		}
 	})
 }
 

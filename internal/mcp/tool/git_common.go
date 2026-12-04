@@ -43,6 +43,14 @@ func executeGitCommandTool(ctx context.Context, cfg *config.Config, p gitCommand
 	return executeTasksCollect(ctx, tasks, resolveProcs(p.Exec.MaxProcs, cfg), timeout)
 }
 
+func readOnlyToolAnnotations() *mcpsdk.ToolAnnotations {
+	return &mcpsdk.ToolAnnotations{
+		ReadOnlyHint:   true,
+		IdempotentHint: true,
+		OpenWorldHint:  new(false),
+	}
+}
+
 func registerGitCmdTool[I any, O any](
 	server *mcpsdk.Server,
 	cfg *config.Config,
@@ -54,6 +62,7 @@ func registerGitCmdTool[I any, O any](
 	mcpsdk.AddTool(server, &mcpsdk.Tool{
 		Name:        name,
 		Description: description,
+		Annotations: readOnlyToolAnnotations(),
 	}, func(
 		ctx context.Context,
 		_ *mcpsdk.CallToolRequest,
