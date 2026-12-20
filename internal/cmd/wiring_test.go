@@ -63,7 +63,7 @@ func TestSubcommandWiring(t *testing.T) {
 		},
 		{
 			name:         "grep",
-			args:         []string{"-r", root, "grep", "repo1", "--", "hello"},
+			args:         []string{"-r", root, "grep", "repo1", "--", "-n", "hello"},
 			wantContains: "repo1/hello.txt:1:hello world",
 		},
 		{

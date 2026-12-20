@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/berquerant/git-iter-go/internal/config"
@@ -177,8 +178,8 @@ func resolveCanonicalPath(p string) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			for i := len(tail) - 1; i >= 0; i-- {
-				resolved = filepath.Join(resolved, tail[i])
+			for _, t := range slices.Backward(tail) {
+				resolved = filepath.Join(resolved, t)
 			}
 			return filepath.Clean(resolved), nil
 		}
