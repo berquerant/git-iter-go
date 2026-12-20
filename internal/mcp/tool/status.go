@@ -32,6 +32,9 @@ func RegisterStatus(server *mcpsdk.Server, cfg *config.Config) {
 				Discovery: in.RepoDiscoveryInput,
 				Status:    in.RepoStatusFilterInput,
 				Exec:      in.ProcessExecInput,
+				validate: func() error {
+					return validateStatusFlags(in.StatusFlags)
+				},
 				commandFunc: func(g *git.Command) []string {
 					return g.StatusCmd(in.StatusFlags...)
 				},

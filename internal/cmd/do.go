@@ -13,7 +13,7 @@ func NewDoCmd() *cobra.Command {
 		Use:   "do [REPO_REGEX...] -- COMMAND [ARGS...]",
 		Short: "Run a command in each matching repository",
 		Long: LongDoc{
-			Header:     "Run COMMAND in every repository whose path matches all REPO_REGEX patterns.",
+			Header:     "Run COMMAND in every repository whose path matches REPO_REGEX.",
 			RepoFilter: true,
 			DashSeparation: `Arguments before "--" are treated as REPO_REGEX filters.
 Arguments after  "--" are the COMMAND to execute.`,
@@ -45,7 +45,7 @@ Arguments after  "--" are the COMMAND to execute.`,
 
 			finder, err := buildFinder(cfg, doArgs.Patterns)
 			if err != nil {
-				return fmt.Errorf("do: invalid pattern: %w", err)
+				return fmt.Errorf("do: %w", err)
 			}
 
 			return RunDo(

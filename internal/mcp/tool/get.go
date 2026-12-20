@@ -46,9 +46,9 @@ func RegisterGet(server *mcpsdk.Server, cfg *config.Config) {
 			return nil, GetToolOutput{Repositories: repos}, nil
 		}
 
-		root := in.ReposRoot
-		if root == "" && cfg != nil {
-			root = cfg.ReposRoot
+		root, _, err := resolveReposRoot(cfg, in.ReposRoot)
+		if err != nil {
+			return nil, GetToolOutput{}, err
 		}
 
 		runCtx, cancel, err := withResolvedTimeout(ctx, in.Timeout, cfg)

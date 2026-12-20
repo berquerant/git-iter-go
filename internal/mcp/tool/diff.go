@@ -9,8 +9,7 @@ import (
 
 // DiffToolInput defines parameters for git_iter_diff tool.
 type DiffToolInput struct {
-	DiffFlags   []string `json:"diff_flags,omitempty" jsonschema:"arguments and flags passed to git diff"`
-	Interactive bool     `json:"interactive,omitempty" jsonschema:"enable pager and interactive diff (default false)"`
+	DiffFlags []string `json:"diff_flags,omitempty" jsonschema:"arguments and flags passed to git diff"`
 	RepoDiscoveryInput
 	RepoStatusFilterInput
 	ProcessExecInput
@@ -33,8 +32,11 @@ func RegisterDiff(server *mcpsdk.Server, cfg *config.Config) {
 				Discovery: in.RepoDiscoveryInput,
 				Status:    in.RepoStatusFilterInput,
 				Exec:      in.ProcessExecInput,
+				validate: func() error {
+					return validateDiffFlags(in.DiffFlags)
+				},
 				commandFunc: func(g *git.Command) []string {
-					return g.DiffCmd(in.Interactive, in.DiffFlags...)
+					return g.DiffCmd(false, in.DiffFlags...)
 				},
 			}
 		},

@@ -196,3 +196,34 @@ func TestExecutor_Control(t *testing.T) {
 		})
 	}
 }
+
+type dualWriterRunner struct{}
+
+func (dualWriterRunner) Run(_ context.Context, _ string, _ []string, stdout, stderr io.Writer) error {
+	_, _ = io.WriteString(stdout, "line-out\n")
+	_, _ = io.WriteString(stderr, "line-err\n")
+	return nil
+}
+
+func TestExecutor_ConcurrentWriterSyncAndTaskRunner(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+	tasks := make([]executor.Task, 16)
+	for i := range tasks {
+		tasks[i] = executor.Task{
+			Dir:     "/repo",
+			Command: []string{"echo"},
+			Runner:  dualWriterRunner{},
+		}
+	}
+
+	ex := &executor.Executor{
+		MaxProcs: 8,
+		Stdout:   &stdout,
+		Stderr:   &stderr,
+	}
+	require.NoError(t, ex.Run(context.Background(), tasks))
+	assert.Equal(t, 16, strings.Count(stdout.String(), "line-out\n"))
+	assert.Equal(t, 16, strings.Count(stderr.String(), "line-err\n"))
+}

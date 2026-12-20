@@ -22,19 +22,38 @@ func FormatCodeDetails(summary, code string) string {
 	return NewCodeDetails(summary, code).String()
 }
 
-// NewCodeDetails creates a Details block with code content wrapped in triple backticks.
+// NewCodeDetails creates a Details block with code content wrapped in a backtick code fence
+// long enough to avoid collisions with backticks inside code.
 func NewCodeDetails(summary, code string) Details {
+	fence := strings.Repeat("`", max(3, maxBacktickRun(code)+1))
 	var sb strings.Builder
-	sb.WriteString("```\n")
+	sb.WriteString(fence)
+	sb.WriteString("\n")
 	sb.WriteString(code)
 	if !strings.HasSuffix(code, "\n") {
 		sb.WriteString("\n")
 	}
-	sb.WriteString("```\n")
+	sb.WriteString(fence)
+	sb.WriteString("\n")
 	return Details{
 		Summary: summary,
 		Content: sb.String(),
 	}
+}
+
+func maxBacktickRun(s string) int {
+	best, cur := 0, 0
+	for i := range len(s) {
+		if s[i] == '`' {
+			cur++
+			if cur > best {
+				best = cur
+			}
+		} else {
+			cur = 0
+		}
+	}
+	return best
 }
 
 // String formats the Details block into a string with a trailing double newline.

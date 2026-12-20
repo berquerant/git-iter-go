@@ -55,7 +55,7 @@ with "--" so that flags are not parsed as git-iter global options:
 				},
 				{
 					Desc:    ExampleDescJSONLines,
-					Command: "git-iter -r /repos list myorg | git-iter -o json read git log -1 --oneline",
+					Command: "git-iter -r /repos list myorg | git-iter -o json read -- git log -1 --oneline",
 				},
 			},
 		}.Build(),

@@ -15,7 +15,7 @@ func NewFetchCmd() *cobra.Command {
 		Use:   "fetch [REPO_REGEX...] [FLAGS] -- [FETCH_FLAGS]",
 		Short: "Run git fetch in each matching repository",
 		Long: LongDoc{
-			Header:     "Run git fetch in every repository whose path matches all REPO_REGEX patterns.",
+			Header:     "Run git fetch in every repository whose path matches REPO_REGEX.",
 			RepoFilter: true,
 			DashSeparation: `Arguments before "--" are treated as REPO_REGEX filters.
 Arguments after  "--" are flags and arguments forwarded to "git fetch".`,
@@ -30,7 +30,7 @@ Arguments after  "--" are flags and arguments forwarded to "git fetch".`,
 
 			finder, err := buildFinder(cfg, fetchArgs.Patterns)
 			if err != nil {
-				return fmt.Errorf("fetch: invalid pattern: %w", err)
+				return fmt.Errorf("fetch: %w", err)
 			}
 
 			fetchRunner := &runner.FetchRunner{

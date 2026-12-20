@@ -14,10 +14,16 @@ type gitCommandToolParams struct {
 	Discovery   RepoDiscoveryInput
 	Status      RepoStatusFilterInput
 	Exec        ProcessExecInput
+	validate    func() error
 	commandFunc func(g *git.Command) []string
 }
 
 func executeGitCommandTool(ctx context.Context, cfg *config.Config, p gitCommandToolParams) ([]output.Result, error) {
+	if p.validate != nil {
+		if err := p.validate(); err != nil {
+			return nil, err
+		}
+	}
 	finder, root, err := buildFinder(cfg, finderParams{
 		Discovery: p.Discovery,
 		Status:    p.Status,

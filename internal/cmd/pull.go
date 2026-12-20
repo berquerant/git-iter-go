@@ -18,7 +18,7 @@ func NewPullCmd() *cobra.Command {
 		Use:   "pull [REPO_REGEX...] [FLAGS] -- [PULL_FLAGS]",
 		Short: "Run git pull in each matching repository",
 		Long: LongDoc{
-			Header:     "Run git pull in every repository whose path matches all REPO_REGEX patterns.",
+			Header:     "Run git pull in every repository whose path matches REPO_REGEX.",
 			RepoFilter: true,
 			DashSeparation: `Arguments before "--" are treated as REPO_REGEX filters.
 Arguments after  "--" are flags and arguments forwarded to "git pull".`,
@@ -33,7 +33,7 @@ Arguments after  "--" are flags and arguments forwarded to "git pull".`,
 
 			finder, err := buildFinder(cfg, pullArgs.Patterns)
 			if err != nil {
-				return fmt.Errorf("pull: invalid pattern: %w", err)
+				return fmt.Errorf("pull: %w", err)
 			}
 
 			pullRunner := &runner.PullRunner{

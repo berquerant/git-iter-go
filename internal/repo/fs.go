@@ -3,6 +3,7 @@ package repo
 import (
 	"context"
 	"io/fs"
+	"os"
 	"os/exec"
 	"path/filepath"
 
@@ -21,8 +22,15 @@ type FilesystemFinder struct {
 }
 
 func (f *FilesystemFinder) Find(ctx context.Context) ([]string, error) {
+	root := f.Root
+	if fi, err := os.Lstat(root); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		if resolved, err := filepath.EvalSymlinks(root); err == nil {
+			root = resolved
+		}
+	}
+
 	var repos []string
-	err := filepath.WalkDir(f.Root, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

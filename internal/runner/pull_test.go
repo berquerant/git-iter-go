@@ -277,3 +277,85 @@ func TestPullRunner_CustomGitBin(t *testing.T) {
 	assert.Equal(t, []string{"/custom/bin/git", "pull"}, calls[0])
 	assert.True(t, strings.Contains(stdout.String(), "ok"))
 }
+
+func TestPullRunner_DetachedHeadSwitchBack(t *testing.T) {
+	t.Parallel()
+
+	fake := newCustomFakeRunner()
+	fake.on("branch", func(_ []string, stdout, _ io.Writer) error {
+		_, _ = fmt.Fprint(stdout, "")
+		return nil
+	})
+	fake.on("rev-parse", func(_ []string, stdout, _ io.Writer) error {
+		_, _ = fmt.Fprintln(stdout, "deadbeef1234")
+		return nil
+	})
+	fake.on("symbolic-ref", func(_ []string, stdout, _ io.Writer) error {
+		_, _ = fmt.Fprintln(stdout, "origin/main")
+		return nil
+	})
+
+	p := &runner.PullRunner{
+		SwitchDefault: true,
+		SwitchBack:    true,
+		Inner:         fake,
+	}
+
+	var stdout, stderr bytes.Buffer
+	require.NoError(t, p.Run(context.Background(), "/repo", nil, &stdout, &stderr))
+
+	calls := fake.getCalls()
+	assert.Contains(t, calls, []string{"git", "rev-parse", "HEAD"})
+	assert.Contains(t, calls, []string{"git", "checkout", "main"})
+	assert.Contains(t, calls, []string{"git", "checkout", "deadbeef1234"})
+}
+
+type ctxAwarePullFake struct {
+	cancelOnPull   context.CancelFunc
+	restoredCalled bool
+	restoredCtxErr error
+	calls          [][]string
+}
+
+func (f *ctxAwarePullFake) Run(ctx context.Context, _ string, cmd []string, stdout, _ io.Writer) error {
+	f.calls = append(f.calls, cmd)
+	if len(cmd) < 2 {
+		return nil
+	}
+	switch cmd[1] {
+	case "branch":
+		_, _ = fmt.Fprintln(stdout, "feature")
+	case "symbolic-ref":
+		_, _ = fmt.Fprintln(stdout, "origin/main")
+	case "pull":
+		f.cancelOnPull()
+		return context.DeadlineExceeded
+	case "checkout":
+		if len(cmd) >= 3 && cmd[2] == "feature" {
+			f.restoredCalled = true
+			f.restoredCtxErr = ctx.Err()
+			return ctx.Err()
+		}
+	}
+	return nil
+}
+
+func TestPullRunner_SwitchBackSurvivesCancelledCtx(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	fake := &ctxAwarePullFake{cancelOnPull: cancel}
+	p := &runner.PullRunner{
+		SwitchDefault: true,
+		SwitchBack:    true,
+		Inner:         fake,
+	}
+
+	var stdout, stderr bytes.Buffer
+	err := p.Run(ctx, "/repo", nil, &stdout, &stderr)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.True(t, fake.restoredCalled)
+	assert.NoError(t, fake.restoredCtxErr)
+}

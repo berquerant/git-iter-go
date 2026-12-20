@@ -6,13 +6,15 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"slices"
 	"sync"
 
 	"github.com/berquerant/git-iter-go/internal/config"
+	"github.com/berquerant/git-iter-go/internal/set"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
+
+var noRepoSourceCommands = set.New("version", "help", "read", "mcp")
 
 // syncWriter wraps an io.Writer with a mutex to ensure thread-safe writes.
 type syncWriter struct {
@@ -75,17 +77,26 @@ Repository source (one of the following is required):
                       one per line. When set, --repos-root is ignored.
 
 Environment variables (all prefixed with GIT_ITER_):
-  GIT_ITER_MAX_PROCS      Maximum parallel processes (default: 1).
-  GIT_ITER_REPOS_ROOT     Equivalent to --repos-root.
-  GIT_ITER_LIST_REPOS     Equivalent to --list-repos.
-  GIT_ITER_ABS_PATH       Equivalent to --abs-path (set to any non-empty
-                          value to enable).
-  GIT_ITER_FAIL_FAST      Equivalent to --fail-fast (set to any non-empty
-                          value to enable).
-  GIT_ITER_LOG_LEVEL      Equivalent to --log-level (debug, info, warn, error).
-  GIT_ITER_GIT_COMMAND          Equivalent to --git-command (default: git).
-  GIT_ITER_TIMEOUT              Equivalent to --timeout (e.g. 5s, 1m).
-  GIT_ITER_MARKDOWN_HEADER_LEVEL Equivalent to --markdown-header-level (1-6, default: 3).
+  GIT_ITER_MAX_PROCS               Maximum parallel processes (default: 1).
+  GIT_ITER_REPOS_ROOT              Equivalent to --repos-root.
+  GIT_ITER_LIST_REPOS              Equivalent to --list-repos.
+  GIT_ITER_ABS_PATH                Equivalent to --abs-path (set to any non-empty
+                                   value to enable).
+  GIT_ITER_FAIL_FAST               Equivalent to --fail-fast (set to any non-empty
+                                   value to enable).
+  GIT_ITER_LOG_LEVEL               Equivalent to --log-level (debug, info, warn, error).
+  GIT_ITER_GIT_COMMAND             Equivalent to --git-command (default: git).
+  GIT_ITER_TIMEOUT                 Equivalent to --timeout (e.g. 5s, 1m).
+  GIT_ITER_MARKDOWN_HEADER_LEVEL   Equivalent to --markdown-header-level (1-6, default: 3).
+  GIT_ITER_SORT                    Equivalent to --sort.
+  GIT_ITER_SORT_REVERSE            Equivalent to --sort-reverse.
+  GIT_ITER_LIMIT                   Equivalent to --limit.
+  GIT_ITER_DIRTY_ONLY              Equivalent to --dirty-only.
+  GIT_ITER_CLEAN_ONLY              Equivalent to --clean-only.
+  GIT_ITER_DEFAULT_BRANCH_ONLY     Equivalent to --default-branch-only.
+  GIT_ITER_NOT_DEFAULT_BRANCH_ONLY Equivalent to --not-default-branch-only.
+  GIT_ITER_BRANCH                  Equivalent to --branch.
+  GIT_ITER_REMOTE_URL              Equivalent to --remote-url.
 
 Flag resolution order (highest priority wins):
   CLI flag  >  environment variable  >  built-in default`,
@@ -94,12 +105,7 @@ Flag resolution order (highest priority wins):
 			if err != nil {
 				return err
 			}
-			if cfg.ReposRoot == "" && cfg.ListRepos == "" && !slices.Contains([]string{
-				"version",
-				"help",
-				"read",
-				"mcp",
-			}, cmd.Name()) {
+			if cfg.ReposRoot == "" && cfg.ListRepos == "" && !noRepoSourceCommands.Has(cmd.Name()) {
 				return ErrNoRepoSource
 			}
 

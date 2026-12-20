@@ -1,26 +1,21 @@
 package tool
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"regexp"
 	"time"
 
 	"github.com/berquerant/git-iter-go/internal/config"
-	"github.com/berquerant/git-iter-go/internal/git"
 	"github.com/berquerant/git-iter-go/internal/output"
 	"github.com/berquerant/git-iter-go/internal/repo"
 	"github.com/berquerant/git-iter-go/internal/runner"
 )
 
 // ErrConflictingFilterFlags is returned when both dirty_only and clean_only are set.
-var ErrConflictingFilterFlags = errors.New("cannot specify both dirty_only and clean_only")
+var ErrConflictingFilterFlags = repo.ErrConflictingFilterFlags
 
 // ErrConflictingBranchFlags is returned when both default_branch_only and not_default_branch_only are set.
-var ErrConflictingBranchFlags = errors.New("cannot specify both default_branch_only and not_default_branch_only")
+var ErrConflictingBranchFlags = repo.ErrConflictingBranchFlags
 
 // RepoDiscoveryInput defines common parameters for discovering and filtering git repositories.
 type RepoDiscoveryInput struct {
@@ -52,95 +47,10 @@ type finderParams struct {
 	Status    RepoStatusFilterInput
 }
 
-func applyStatusFilter(finder repo.Finder, cfg *config.Config, status RepoStatusFilterInput) (repo.Finder, error) {
-	dirtyOnly := status.DirtyOnly
-	cleanOnly := status.CleanOnly
-	if !dirtyOnly && !cleanOnly && cfg != nil {
-		dirtyOnly = cfg.DirtyOnly
-		cleanOnly = cfg.CleanOnly
-	}
-	if dirtyOnly && cleanOnly {
-		return nil, ErrConflictingFilterFlags
-	}
-	if !dirtyOnly && !cleanOnly {
-		return finder, nil
-	}
-	g := git.New(cfg.GitCommandOrFallback(), nil)
-	return repo.NewStatusFilterFinder(finder, g, dirtyOnly, cleanOnly), nil
-}
-
-func applyDefaultBranchFilter(finder repo.Finder, cfg *config.Config, d RepoDiscoveryInput) (repo.Finder, error) {
-	defaultOnly := d.DefaultBranchOnly
-	notDefaultOnly := d.NotDefaultBranchOnly
-	if !defaultOnly && !notDefaultOnly && cfg != nil {
-		defaultOnly = cfg.DefaultBranchOnly
-		notDefaultOnly = cfg.NotDefaultBranchOnly
-	}
-	if defaultOnly && notDefaultOnly {
-		return nil, ErrConflictingBranchFlags
-	}
-	if !defaultOnly && !notDefaultOnly {
-		return finder, nil
-	}
-	g := git.New(cfg.GitCommandOrFallback(), nil)
-	return repo.NewDefaultBranchFilterFinder(finder, g, defaultOnly, notDefaultOnly), nil
-}
-
-func applySortAndLimit(finder repo.Finder, cfg *config.Config, d RepoDiscoveryInput) repo.Finder {
-	sortAsc := d.Sort
-	sortDesc := d.SortReverse
-	if !sortAsc && !sortDesc && cfg != nil {
-		sortAsc = cfg.Sort
-		sortDesc = cfg.SortReverse
-	}
-	finder = repo.NewSortedFinder(finder, sortAsc, sortDesc)
-
-	limit := d.Limit
-	if limit <= 0 && cfg != nil {
-		limit = cfg.Limit
-	}
-	return repo.NewLimitedFinder(finder, limit)
-}
-
-func applyBranchFilter(finder repo.Finder, cfg *config.Config, branch string) (repo.Finder, error) {
-	if branch == "" && cfg != nil {
-		branch = cfg.Branch
-	}
-	if branch == "" {
-		return finder, nil
-	}
-	re, err := regexp.Compile(branch)
-	if err != nil {
-		return nil, fmt.Errorf("invalid branch regex %q: %w", branch, err)
-	}
-	g := git.New(cfg.GitCommandOrFallback(), nil)
-	return repo.NewBranchFilterFinder(finder, g, re), nil
-}
-
-func applyRemoteURLFilter(finder repo.Finder, cfg *config.Config, remoteURL string) (repo.Finder, error) {
-	if remoteURL == "" && cfg != nil {
-		remoteURL = cfg.RemoteURL
-	}
-	if remoteURL == "" {
-		return finder, nil
-	}
-	re, err := regexp.Compile(remoteURL)
-	if err != nil {
-		return nil, fmt.Errorf("invalid remote_url regex %q: %w", remoteURL, err)
-	}
-	g := git.New(cfg.GitCommandOrFallback(), nil)
-	return repo.NewRemoteURLFilterFinder(finder, g, re), nil
-}
-
 func buildFinder(cfg *config.Config, p finderParams) (repo.Finder, string, error) {
-	root := p.Discovery.ReposRoot
-	listRepos := ""
-	if root == "" && cfg != nil {
-		root = cfg.ReposRoot
-		listRepos = cfg.ListRepos
-	}
-	if root == "" && listRepos == "" {
-		return nil, "", fmt.Errorf("repos_root must be specified in parameters or via server configuration")
+	root, listRepos, err := resolveReposRoot(cfg, p.Discovery.ReposRoot)
+	if err != nil {
+		return nil, "", err
 	}
 
 	base := repo.NewFinder(root, listRepos)
@@ -152,24 +62,45 @@ func buildFinder(cfg *config.Config, p finderParams) (repo.Finder, string, error
 }
 
 func buildFinderFromBase(base repo.Finder, cfg *config.Config, p finderParams) (repo.Finder, error) {
-	finder, err := repo.NewFilteredFinder(base, p.Discovery.Patterns)
-	if err != nil {
-		return nil, fmt.Errorf("invalid pattern: %w", err)
+	dirtyOnly, cleanOnly := p.Status.DirtyOnly, p.Status.CleanOnly
+	if !dirtyOnly && !cleanOnly && cfg != nil {
+		dirtyOnly, cleanOnly = cfg.DirtyOnly, cfg.CleanOnly
 	}
-	finder = applySortAndLimit(finder, cfg, p.Discovery)
-	finder, err = applyStatusFilter(finder, cfg, p.Status)
-	if err != nil {
-		return nil, err
+	defaultOnly, notDefaultOnly := p.Discovery.DefaultBranchOnly, p.Discovery.NotDefaultBranchOnly
+	if !defaultOnly && !notDefaultOnly && cfg != nil {
+		defaultOnly, notDefaultOnly = cfg.DefaultBranchOnly, cfg.NotDefaultBranchOnly
 	}
-	finder, err = applyDefaultBranchFilter(finder, cfg, p.Discovery)
-	if err != nil {
-		return nil, err
+	sortAsc, sortDesc := p.Discovery.Sort, p.Discovery.SortReverse
+	if !sortAsc && !sortDesc && cfg != nil {
+		sortAsc, sortDesc = cfg.Sort, cfg.SortReverse
 	}
-	finder, err = applyBranchFilter(finder, cfg, p.Discovery.Branch)
-	if err != nil {
-		return nil, err
+	limit := p.Discovery.Limit
+	if limit <= 0 && cfg != nil {
+		limit = cfg.Limit
 	}
-	return applyRemoteURLFilter(finder, cfg, p.Discovery.RemoteURL)
+	branch := p.Discovery.Branch
+	if branch == "" && cfg != nil {
+		branch = cfg.Branch
+	}
+	remoteURL := p.Discovery.RemoteURL
+	if remoteURL == "" && cfg != nil {
+		remoteURL = cfg.RemoteURL
+	}
+
+	return repo.BuildFinder(repo.FinderOptions{
+		Base:                 base,
+		Patterns:             p.Discovery.Patterns,
+		Sort:                 sortAsc,
+		SortReverse:          sortDesc,
+		Limit:                limit,
+		DirtyOnly:            dirtyOnly,
+		CleanOnly:            cleanOnly,
+		DefaultBranchOnly:    defaultOnly,
+		NotDefaultBranchOnly: notDefaultOnly,
+		Branch:               branch,
+		RemoteURL:            remoteURL,
+		GitCommand:           cfg.GitCommandOrFallback(),
+	})
 }
 
 func resolveProcs(inMaxProcs int, cfg *config.Config) int {
@@ -237,7 +168,7 @@ func buildProcessTasks(paths []string, root string, command []string) []output.T
 	return tasks
 }
 
-// executeTasksCollect runs tasks concurrently and collects Results in-memory using JSONLExecutor.
+// executeTasksCollect runs tasks concurrently and collects Results in-memory.
 func executeTasksCollect(
 	ctx context.Context,
 	tasks []output.Task,
@@ -248,26 +179,12 @@ func executeTasksCollect(
 		return []output.Result{}, nil
 	}
 
-	var buf bytes.Buffer
-	exec := &output.JSONLExecutor{
-		MaxProcs: maxProcs,
-		Timeout:  timeout,
-		Out:      &buf,
-	}
-
-	if err := exec.Run(ctx, tasks); err != nil {
+	results := make([]output.Result, 0, len(tasks))
+	if err := output.ExecuteTasksCore(ctx, tasks, maxProcs, timeout, false, func(res output.Result) error {
+		results = append(results, res)
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-
-	var results []output.Result
-	dec := json.NewDecoder(&buf)
-	for dec.More() {
-		var res output.Result
-		if err := dec.Decode(&res); err != nil {
-			return nil, fmt.Errorf("decode task result: %w", err)
-		}
-		results = append(results, res)
-	}
-
 	return results, nil
 }

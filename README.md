@@ -70,15 +70,15 @@ Settings can be specified via CLI flags or environment variables (`GIT_ITER_*`):
 | `-o, --out` | - | `text` | Output mode (`text`, `json`, `markdown`/`md`) |
 | `--timeout` | `GIT_ITER_TIMEOUT` | `0s` | Per-process execution timeout (e.g. `5s`, `1m`) |
 | `--fail-fast` | `GIT_ITER_FAIL_FAST` | `false` | Abort immediately when any command fails |
-| `-d, --dirty-only` | - | `false` | Only process repositories with uncommitted/untracked changes |
-| `-c, --clean-only` | - | `false` | Only process repositories without uncommitted/untracked changes |
+| `-d, --dirty-only` | `GIT_ITER_DIRTY_ONLY` | `false` | Only process repositories with uncommitted/untracked changes |
+| `-c, --clean-only` | `GIT_ITER_CLEAN_ONLY` | `false` | Only process repositories without uncommitted/untracked changes |
 | `--default-branch-only` | `GIT_ITER_DEFAULT_BRANCH_ONLY` | `false` | Only process repositories whose current branch is the default branch |
 | `--not-default-branch-only` | `GIT_ITER_NOT_DEFAULT_BRANCH_ONLY` | `false` | Only process repositories whose current branch is not the default branch |
 | `--branch` | `GIT_ITER_BRANCH` | `""` | Filter repositories by current branch regex pattern |
 | `--remote-url` | `GIT_ITER_REMOTE_URL` | `""` | Filter repositories by origin remote URL regex pattern |
-| `--sort` | - | `false` | Sort discovered repository paths in ascending order |
-| `--sort-reverse` | - | `false` | Sort discovered repository paths in descending order |
-| `-n, --limit` | - | `0` | Limit processed repositories to the first n repos |
+| `--sort` | `GIT_ITER_SORT` | `false` | Sort discovered repository paths in ascending order |
+| `--sort-reverse` | `GIT_ITER_SORT_REVERSE` | `false` | Sort discovered repository paths in descending order |
+| `-n, --limit` | `GIT_ITER_LIMIT` | `0` | Limit processed repositories to the first n repos |
 | `-a, --abs-path` | `GIT_ITER_ABS_PATH` | `false` | Show absolute repository paths instead of relative prefixes |
 | `-l, --log-level` | `GIT_ITER_LOG_LEVEL` | `info` | Logging level (`debug`, `info`, `warn`, `error`) to stderr |
 | `--git-command` | `GIT_ITER_GIT_COMMAND` | `git` | Path or name of the git binary |

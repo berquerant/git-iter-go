@@ -61,7 +61,11 @@ func RunGrep(
 		tasks := buildGrepTasks()
 		// JSONLExecutor captures exit codes (including git grep no-match exit 1)
 		// as data; only write/context errors are propagated.
-		return (&output.JSONLExecutor{MaxProcs: cfg.MaxProcs, Out: stdout}).Run(ctx, tasks)
+		return (&output.JSONLExecutor{
+			MaxProcs: cfg.MaxProcs,
+			Timeout:  cfg.Timeout,
+			Out:      stdout,
+		}).Run(ctx, tasks)
 
 	default: // "text"
 		return runPathPrefixText(
@@ -69,6 +73,7 @@ func RunGrep(
 			cfg.MaxProcs,
 			cfg.FailFast,
 			cfg.AbsPath,
+			cfg.Timeout,
 			cfg.ReposRoot,
 			paths,
 			gitGrepCmd,

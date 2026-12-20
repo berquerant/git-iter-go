@@ -76,13 +76,16 @@ func (g *PathPrefixRunner) Run(ctx context.Context, dir string, command []string
 		return err
 	}
 
+	var out bytes.Buffer
 	for line := range strings.SplitSeq(buf.String(), "\n") {
 		if line == "" {
 			continue
 		}
-		if _, err := fmt.Fprintf(stdout, "%s/%s\n", prefix, line); err != nil {
-			return err
-		}
+		fmt.Fprintf(&out, "%s/%s\n", prefix, line)
 	}
-	return nil
+	if out.Len() == 0 {
+		return nil
+	}
+	_, err = stdout.Write(out.Bytes())
+	return err
 }

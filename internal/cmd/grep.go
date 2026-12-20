@@ -69,7 +69,7 @@ no matches — treated as non-fatal).`,
 
 			finder, err := buildFinder(cfg, grepArgs.Patterns)
 			if err != nil {
-				return fmt.Errorf("grep: invalid pattern: %w", err)
+				return fmt.Errorf("grep: %w", err)
 			}
 
 			return RunGrep(

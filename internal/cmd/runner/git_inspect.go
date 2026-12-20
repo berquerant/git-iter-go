@@ -70,6 +70,7 @@ func RunLsFiles(
 			cfg.MaxProcs,
 			cfg.FailFast,
 			useAbsPath,
+			cfg.Timeout,
 			cfg.ReposRoot,
 			paths,
 			gitLsFilesCmd,
