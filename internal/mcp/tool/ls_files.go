@@ -35,6 +35,10 @@ func RegisterLsFiles(server *mcpsdk.Server, cfg *config.Config) {
 		_ *mcpsdk.CallToolRequest,
 		in LsFilesToolInput,
 	) (*mcpsdk.CallToolResult, LsFilesToolOutput, error) {
+		if err := validateLsFilesFlags(in.LsFilesFlags); err != nil {
+			return nil, LsFilesToolOutput{}, err
+		}
+
 		finder, root, err := buildFinder(cfg, finderParams{
 			Discovery: in.RepoDiscoveryInput,
 		})

@@ -50,7 +50,7 @@ Arguments after  "--" are flags and arguments forwarded to "git ls-files".`,
 
 			finder, err := buildFinder(cfg, lsFilesArgs.Patterns)
 			if err != nil {
-				return fmt.Errorf("ls-files: invalid pattern: %w", err)
+				return fmt.Errorf("ls-files: %w", err)
 			}
 
 			return RunLsFiles(

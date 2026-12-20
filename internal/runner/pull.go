@@ -4,9 +4,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/berquerant/git-iter-go/internal/git"
 )
+
+const branchRestoreTimeout = 30 * time.Second
 
 // PullRunner handles git pull execution with optional default branch checkout
 // and branch restoration.
@@ -39,6 +42,15 @@ func (p *PullRunner) prepareBranchSwitch(ctx context.Context, dir string, stderr
 	if err != nil {
 		return "", false, err
 	}
+	origTarget := origBranch
+	if origTarget == "" && p.SwitchBack {
+		// Detached HEAD: capture the commit hash so we can restore it after pulling.
+		headCommit, err := g.HeadCommit(ctx, dir)
+		if err != nil {
+			return "", false, err
+		}
+		origTarget = headCommit
+	}
 
 	defaultBranch, err := g.ResolveDefaultBranch(ctx, dir)
 	if err != nil {
@@ -46,19 +58,19 @@ func (p *PullRunner) prepareBranchSwitch(ctx context.Context, dir string, stderr
 	}
 
 	if origBranch == defaultBranch {
-		return origBranch, false, nil
+		return origTarget, false, nil
 	}
 
 	if err := g.Checkout(ctx, dir, defaultBranch, stderr); err != nil {
 		return "", false, fmt.Errorf("switch to default branch %q: %w", defaultBranch, err)
 	}
 
-	return origBranch, true, nil
+	return origTarget, true, nil
 }
 
 // Run executes the pull sequence.
 func (p *PullRunner) Run(ctx context.Context, dir string, _ []string, stdout, stderr io.Writer) error {
-	origBranch, switchedBranch, err := p.prepareBranchSwitch(ctx, dir, stderr)
+	origTarget, switchedBranch, err := p.prepareBranchSwitch(ctx, dir, stderr)
 	if err != nil {
 		return err
 	}
@@ -67,12 +79,14 @@ func (p *PullRunner) Run(ctx context.Context, dir string, _ []string, stdout, st
 	pullCmd := g.PullCmd(p.PullFlags...)
 	pullErr := g.Run(ctx, dir, pullCmd[1:], stdout, stderr)
 
-	if switchedBranch && p.SwitchBack && origBranch != "" {
-		if switchBackErr := g.Checkout(ctx, dir, origBranch, stderr); switchBackErr != nil {
+	if switchedBranch && p.SwitchBack && origTarget != "" {
+		restoreCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), branchRestoreTimeout)
+		defer cancel()
+		if switchBackErr := g.Checkout(restoreCtx, dir, origTarget, stderr); switchBackErr != nil {
 			if pullErr != nil {
-				return fmt.Errorf("pull error: %w; switch back to %q failed: %v", pullErr, origBranch, switchBackErr)
+				return fmt.Errorf("pull error: %w; switch back to %q failed: %v", pullErr, origTarget, switchBackErr)
 			}
-			return fmt.Errorf("switch back to %q: %w", origBranch, switchBackErr)
+			return fmt.Errorf("switch back to %q: %w", origTarget, switchBackErr)
 		}
 	}
 

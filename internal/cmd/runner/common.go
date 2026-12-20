@@ -2,17 +2,15 @@ package runner
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"strings"
-	"sync"
+	"time"
 
 	"github.com/berquerant/git-iter-go/internal/config"
 	"github.com/berquerant/git-iter-go/internal/executor"
 	"github.com/berquerant/git-iter-go/internal/output"
 	iterRunner "github.com/berquerant/git-iter-go/internal/runner"
-	"golang.org/x/sync/semaphore"
 )
 
 const (
@@ -118,59 +116,37 @@ func runPathPrefixText(
 	ctx context.Context,
 	maxProcs int,
 	failFast, absPath bool,
+	timeout time.Duration,
 	reposRoot string,
 	paths, cmd []string,
 	innerRunner iterRunner.Runner,
 	stdout, stderr io.Writer,
 ) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
-	if maxProcs < 1 {
-		maxProcs = 1
-	}
-	sem := semaphore.NewWeighted(int64(maxProcs))
-	var (
-		wg   sync.WaitGroup
-		errs []error
-		mu   sync.Mutex
-	)
-	for _, p := range paths {
-		if err := sem.Acquire(ctx, 1); err != nil {
-			break
-		}
-		wg.Go(func() {
-			defer sem.Release(1)
-			pr := &iterRunner.PathPrefixRunner{
+	tasks := make([]executor.Task, len(paths))
+	for i, p := range paths {
+		tasks[i] = executor.Task{
+			Dir:     p,
+			Command: cmd,
+			Runner: &iterRunner.PathPrefixRunner{
 				Inner:    innerRunner,
 				RepoPath: p,
 				AbsPath:  absPath,
 				Root:     reposRoot,
-			}
-			ex := &executor.Executor{
-				Runner:   pr,
-				MaxProcs: 1,
-				FailFast: failFast,
-				Stdout:   stdout,
-				Stderr:   stderr,
-			}
-			if err := ex.Run(ctx, []executor.Task{{Dir: p, Command: cmd}}); err != nil {
-				// Process errors are collected; if failFast is true, cancel remaining.
-				mu.Lock()
-				errs = append(errs, err)
-				mu.Unlock()
-				if failFast {
-					cancel()
-				}
-			}
-		})
+			},
+		}
 	}
-	wg.Wait()
+	err := (&executor.Executor{
+		MaxProcs: maxProcs,
+		FailFast: failFast,
+		Timeout:  timeout,
+		Stdout:   stdout,
+		Stderr:   stderr,
+	}).Run(ctx, tasks)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if failFast && len(errs) > 0 {
-		return errors.Join(errs...)
+	if failFast {
+		return err
 	}
 	return nil
 }

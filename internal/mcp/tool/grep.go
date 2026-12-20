@@ -38,6 +38,9 @@ func RegisterGrep(server *mcpsdk.Server, cfg *config.Config) {
 		if len(in.GrepArgs) == 0 {
 			return nil, GrepToolOutput{}, fmt.Errorf("grep_args is required")
 		}
+		if err := validateGrepArgs(in.GrepArgs); err != nil {
+			return nil, GrepToolOutput{}, err
+		}
 
 		finder, root, err := buildFinder(cfg, finderParams{
 			Discovery: in.RepoDiscoveryInput,

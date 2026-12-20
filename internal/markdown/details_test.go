@@ -33,6 +33,13 @@ func TestDetails(t *testing.T) {
 		assert.Equal(t, want, got)
 	})
 
+	t.Run("FormatCodeDetails with backtick fence collision", func(t *testing.T) {
+		t.Parallel()
+		got := markdown.FormatCodeDetails("stdout", "before\n```go\nfmt.Println()\n```\nafter\n")
+		want := "<details>\n<summary>stdout</summary>\n\n````\nbefore\n```go\nfmt.Println()\n```\nafter\n````\n\n</details>\n\n"
+		assert.Equal(t, want, got)
+	})
+
 	t.Run("Details WriteTo", func(t *testing.T) {
 		t.Parallel()
 		d := markdown.Details{Summary: "Summary", Content: "Body"}

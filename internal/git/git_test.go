@@ -361,6 +361,34 @@ func TestURI2RelPath_Error(t *testing.T) {
 			name: "leading dash hostname in scp syntax",
 			uri:  "git@-evil.com:org/repo.git",
 		},
+		{
+			name: "backslash path traversal",
+			uri:  `https://github.com/org/..\..\evil.git`,
+		},
+		{
+			name: "percent-encoded backslash traversal",
+			uri:  "https://github.com/org/..%5c..%5cevil.git",
+		},
+		{
+			name: "nul byte in URI",
+			uri:  "https://github.com/org/repo\x00.git",
+		},
+		{
+			name: "disallowed file scheme",
+			uri:  "file://localhost/etc/passwd",
+		},
+		{
+			name: "disallowed ftp scheme",
+			uri:  "ftp://example.com/org/repo.git",
+		},
+		{
+			name: "disallowed ext remote helper",
+			uri:  "ext::sh -c id% /repo",
+		},
+		{
+			name: "disallowed fd remote helper",
+			uri:  "fd::17/repo",
+		},
 	}
 
 	for _, tt := range tests {

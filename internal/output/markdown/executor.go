@@ -2,6 +2,7 @@ package markdown
 
 import (
 	"context"
+	"errors"
 	"io"
 	"sync"
 	"time"
@@ -43,7 +44,9 @@ func (e *MarkdownExecutor) Run(ctx context.Context, tasks []common.Task) error {
 	})
 
 	if len(results) > 0 {
-		_ = markdown.WriteSummary(e.Out, results, e.HeaderLevel)
+		if summaryErr := markdown.WriteSummary(e.Out, results, e.HeaderLevel); summaryErr != nil {
+			err = errors.Join(err, summaryErr)
+		}
 	}
 	return err
 }
@@ -81,7 +84,9 @@ func (e *LsFilesMarkdownExecutor) Run(ctx context.Context, tasks []common.Task) 
 	})
 
 	if len(results) > 0 {
-		_ = markdown.WriteLsFilesSummary(e.Out, results, e.HeaderLevel)
+		if summaryErr := markdown.WriteLsFilesSummary(e.Out, results, e.HeaderLevel); summaryErr != nil {
+			err = errors.Join(err, summaryErr)
+		}
 	}
 	return err
 }

@@ -240,8 +240,9 @@ func TestMcpServer_DoAndGetTools(t *testing.T) {
 	tmpDir := t.TempDir()
 	repo1 := testutil.MakeGitRepo(t, tmpDir, "repo1")
 
-	getTmpDir := t.TempDir()
-	existingRepo := testutil.MakeGitRepo(t, getTmpDir, filepath.Join("github.com", "org", "existing"))
+	getSubDir := filepath.Join(tmpDir, "subroot")
+	existingRepo := testutil.MakeGitRepo(t, getSubDir, filepath.Join("github.com", "org", "existing"))
+	outsideDir := t.TempDir()
 
 	cfg := &config.Config{
 		ReposRoot: tmpDir,
@@ -290,7 +291,7 @@ func TestMcpServer_DoAndGetTools(t *testing.T) {
 		res, err := clientSession.CallTool(ctx, &mcpsdk.CallToolParams{
 			Name: "git_iter_get",
 			Arguments: map[string]any{
-				"repos_root": getTmpDir,
+				"repos_root": getSubDir,
 				"uri":        "https://github.com/org/existing.git",
 			},
 		})
@@ -299,6 +300,18 @@ func TestMcpServer_DoAndGetTools(t *testing.T) {
 		require.Len(t, out.Repositories, 1)
 		assert.Equal(t, existingRepo, out.Repositories[0].RepoAbsPath)
 		assert.Equal(t, filepath.Join("github.com", "org", "existing"), out.Repositories[0].RepoRelPath)
+	})
+
+	t.Run("call git_iter_get rejects repos_root outside configured root", func(t *testing.T) {
+		res, err := clientSession.CallTool(ctx, &mcpsdk.CallToolParams{
+			Name: "git_iter_get",
+			Arguments: map[string]any{
+				"repos_root": outsideDir,
+				"uri":        "https://github.com/org/existing.git",
+			},
+		})
+		require.NoError(t, err)
+		assert.True(t, res.IsError)
 	})
 
 	t.Run("call git_iter_get with invalid uri", func(t *testing.T) {

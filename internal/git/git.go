@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/berquerant/git-iter-go/internal/set"
 )
 
 // IsRepo reports whether dir contains a ".git" entry (file or directory).
@@ -148,6 +150,15 @@ func (c *Command) CurrentBranch(ctx context.Context, dir string) (string, error)
 	return out, nil
 }
 
+// HeadCommit returns the commit hash of HEAD in dir.
+func (c *Command) HeadCommit(ctx context.Context, dir string) (string, error) {
+	out, err := c.Output(ctx, dir, "rev-parse", "HEAD")
+	if err != nil {
+		return "", fmt.Errorf("git head commit: %w", err)
+	}
+	return out, nil
+}
+
 // Checkout switches the branch in dir to target.
 func (c *Command) Checkout(ctx context.Context, dir, target string, stderr io.Writer) error {
 	return c.Run(ctx, dir, []string{"checkout", target}, io.Discard, stderr)
@@ -224,7 +235,12 @@ func ResolveCloneDir(reposRoot, uri string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(absRoot, relPath), nil
+	targetDir := filepath.Join(absRoot, relPath)
+	rel, err := filepath.Rel(absRoot, targetDir)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("invalid repository URI: %q", uri)
+	}
+	return targetDir, nil
 }
 
 // RemoteURL returns the remote URL for origin in dir, or an empty string if not found.
@@ -239,9 +255,15 @@ func (c *Command) RemoteURL(ctx context.Context, dir string) (string, error) {
 // URI2RelPath converts a repository URI (HTTPS, HTTP, SSH, git://, SCP-like git@host:path,
 // or host/path) into a relative directory path (<host>/<path> without trailing .git).
 func URI2RelPath(uri string) (string, error) {
+	if strings.ContainsAny(uri, "\\\x00") {
+		return "", fmt.Errorf("invalid repository URI: %q", uri)
+	}
 	raw, err := extractHostAndPath(strings.TrimSpace(uri))
 	if err != nil {
 		return "", err
+	}
+	if strings.ContainsAny(raw, "\\\x00") {
+		return "", fmt.Errorf("invalid repository URI: %q", uri)
 	}
 
 	raw = strings.TrimRight(raw, "/")
@@ -260,6 +282,12 @@ func URI2RelPath(uri string) (string, error) {
 	return filepath.FromSlash(strings.Join(parts, "/")), nil
 }
 
+var allowedURISchemes = set.New("https", "http", "ssh", "git")
+
+func isAllowedURIScheme(scheme string) bool {
+	return allowedURISchemes.Has(strings.ToLower(scheme))
+}
+
 func extractHostAndPath(s string) (string, error) {
 	if s == "" {
 		return "", fmt.Errorf("empty repository URI")
@@ -270,7 +298,7 @@ func extractHostAndPath(s string) (string, error) {
 
 	if strings.Contains(s, "://") {
 		u, err := url.Parse(s)
-		if err != nil || u.Hostname() == "" {
+		if err != nil || !isAllowedURIScheme(u.Scheme) || u.Hostname() == "" {
 			return "", fmt.Errorf("invalid repository URI: %q", s)
 		}
 		return u.Hostname() + "/" + strings.TrimPrefix(u.Path, "/"), nil
@@ -278,9 +306,13 @@ func extractHostAndPath(s string) (string, error) {
 
 	// SCP-like syntax ([user@]host:path) lacks a "://" scheme and cannot be parsed by net/url.
 	// Require ":" to appear before any "/" so a colon inside a path segment is not mistaken for a host separator.
+	// Reject git remote-helper double-colon syntax (e.g. "ext::...", "fd::...").
 	colon := strings.IndexByte(s, ':')
 	slash := strings.IndexByte(s, '/')
 	if colon > 0 && (slash < 0 || colon < slash) {
+		if strings.HasPrefix(s[colon:], "::") {
+			return "", fmt.Errorf("invalid repository URI: %q", s)
+		}
 		host := s[:colon]
 		if at := strings.IndexByte(host, '@'); at >= 0 {
 			host = host[at+1:]

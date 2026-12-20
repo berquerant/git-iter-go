@@ -16,9 +16,22 @@ import (
 )
 
 // Task represents a single unit of work: run Command in Dir.
+// If Runner is non-nil, it overrides Executor.Runner for this task.
 type Task struct {
 	Dir     string
 	Command []string
+	Runner  runner.Runner
+}
+
+type syncWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (s *syncWriter) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.w.Write(p)
 }
 
 // Executor runs Tasks concurrently, limited to MaxProcs parallel goroutines.
@@ -41,6 +54,17 @@ func (e *Executor) Run(ctx context.Context, tasks []Task) error {
 
 	maxProcs := max(e.MaxProcs, 1)
 	sem := semaphore.NewWeighted(int64(maxProcs))
+
+	stdout := e.Stdout
+	stderr := e.Stderr
+	if maxProcs > 1 {
+		if stdout != nil {
+			stdout = &syncWriter{w: stdout}
+		}
+		if stderr != nil {
+			stderr = &syncWriter{w: stderr}
+		}
+	}
 
 	var (
 		mu   sync.Mutex
@@ -66,9 +90,14 @@ func (e *Executor) Run(ctx context.Context, tasks []Task) error {
 				defer taskCancel()
 			}
 
+			r := e.Runner
+			if task.Runner != nil {
+				r = task.Runner
+			}
+
 			taskID := uuid.New().String()
 			slog.DebugContext(taskCtx, "exec start", "id", taskID, "dir", task.Dir, "command", task.Command)
-			runErr := e.Runner.Run(taskCtx, task.Dir, task.Command, e.Stdout, e.Stderr)
+			runErr := r.Run(taskCtx, task.Dir, task.Command, stdout, stderr)
 			exitCode := output.ExitCodeFrom(runErr)
 
 			if runErr != nil {
