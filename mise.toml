@@ -2,6 +2,8 @@
 go = "1.27.5"
 "go:github.com/google/go-licenses/v2" = "v2.0.1"
 golangci-lint = "2.15.0"
+node = "26.15.1"
+"npm:@modelcontextprotocol/inspector" = "2.20.0"
 
 [env]
 LICENSES_IGNORE = "github.com/berquerant/git-iter-go/"
@@ -12,7 +14,7 @@ TARGET = "./cmd/git-iter"
 depends = ["lint", "test", "build"]
 
 [tasks.lint]
-depends = ["fix", "vet", "golangci-lint", "licenses"]
+depends = ["fix", "vet", "golangci-lint", "licenses", "mcp-inspector-lint"]
 
 [tasks.fix]
 run = "go fix -diff ./..."
@@ -46,3 +48,8 @@ go-licenses check ${TARGET} --ignore \"${LICENSES_IGNORE}\"
 
 [tasks.licenses]
 depends = ["licenses-check"]
+
+[tasks.mcp-inspector-lint]
+description = "Verify MCP tool schemas pass @modelcontextprotocol/inspector strict checks with zero warnings"
+depends = ["build"]
+run = "./bin/check-mcp-inspector.sh bin/git-iter"

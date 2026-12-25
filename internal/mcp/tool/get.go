@@ -24,7 +24,7 @@ type GetToolOutput struct {
 
 // RegisterGet registers the git_iter_get tool on the given MCP server.
 func RegisterGet(server *mcpsdk.Server, cfg *config.Config) {
-	mcpsdk.AddTool(server, &mcpsdk.Tool{
+	addTool(server, &mcpsdk.Tool{
 		Name:        "git_iter_get",
 		Description: "Resolve or clone a git repository by URI under the root directory, or list discovered repositories if URI is omitted",
 		Annotations: &mcpsdk.ToolAnnotations{

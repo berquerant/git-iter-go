@@ -65,7 +65,7 @@ func registerGitCmdTool[I any, O any](
 	toParams func(in I) gitCommandToolParams,
 	toOutput func(results []output.Result) O,
 ) {
-	mcpsdk.AddTool(server, &mcpsdk.Tool{
+	addTool(server, &mcpsdk.Tool{
 		Name:        name,
 		Description: description,
 		Annotations: readOnlyToolAnnotations(),

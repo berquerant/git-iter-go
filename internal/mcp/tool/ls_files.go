@@ -26,7 +26,7 @@ type LsFilesToolOutput struct {
 
 // RegisterLsFiles registers the git_iter_ls_files tool on the given MCP server.
 func RegisterLsFiles(server *mcpsdk.Server, cfg *config.Config) {
-	mcpsdk.AddTool(server, &mcpsdk.Tool{
+	addTool(server, &mcpsdk.Tool{
 		Name:        "git_iter_ls_files",
 		Description: "Run git ls-files across matching repositories with prefixed output paths",
 		Annotations: readOnlyToolAnnotations(),
