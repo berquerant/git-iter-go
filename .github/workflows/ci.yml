@@ -18,7 +18,7 @@ jobs:
   ci:
     permissions:
       contents: read # checkout repository for Go CI
-    uses: berquerant/reusable-workflows/.github/workflows/go-mise-ci.yml@0024f89b28c90899745c808861d55b0bb9ef8f70 # v0.11.1
+    uses: berquerant/reusable-workflows/.github/workflows/go-mise-ci.yml@af028f175ea2fb2b8c69e5492613f0d8d74cab4c # v0.12.0
     with:
       lint-command: mise run lint
       test-command: mise run test
@@ -28,4 +28,4 @@ jobs:
   actions-lock-verify:
     permissions:
       contents: read # checkout repository and verify actions.lock
-    uses: berquerant/reusable-workflows/.github/workflows/actions-lock-verify.yml@0024f89b28c90899745c808861d55b0bb9ef8f70 # v0.11.1
+    uses: berquerant/reusable-workflows/.github/workflows/actions-lock-verify.yml@af028f175ea2fb2b8c69e5492613f0d8d74cab4c # v0.12.0
