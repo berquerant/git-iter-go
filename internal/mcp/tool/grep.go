@@ -26,7 +26,7 @@ type GrepToolOutput struct {
 
 // RegisterGrep registers the git_iter_grep tool on the given MCP server.
 func RegisterGrep(server *mcpsdk.Server, cfg *config.Config) {
-	mcpsdk.AddTool(server, &mcpsdk.Tool{
+	addTool(server, &mcpsdk.Tool{
 		Name:        "git_iter_grep",
 		Description: "Run git grep across matching repositories with prefixed output paths",
 		Annotations: readOnlyToolAnnotations(),

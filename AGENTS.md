@@ -17,6 +17,8 @@ This document provides guidance for AI agents working on this codebase.
 ├── NOTICE                             # Third-party notices generated via go-licenses
 ├── notice-template.md                 # Template used to generate NOTICE
 ├── mise.toml                          # Tool definitions (Go, golangci-lint, go-licenses) and task runner
+├── bin/
+│   └── check-mcp-inspector.sh         # Strict MCP tool schema check via @modelcontextprotocol/inspector
 ├── cmd/
 │   └── git-iter/
 │       └── main.go                    # Entrypoint (signal handling, root command invocation)
@@ -57,6 +59,7 @@ This document provides guidance for AI agents working on this codebase.
 │   │   └── tool/                      # MCP tool implementations and DTOs
 │   │       ├── common.go              # Shared finder, timeout, and execution helpers
 │   │       ├── git_common.go          # Shared git command tool registration helper
+│   │       ├── schema.go              # JSON schema normalization and addTool registration helper
 │   │       ├── list.go                # git_iter_list tool
 │   │       ├── get.go                 # git_iter_get tool
 │   │       ├── do.go                  # git_iter_do tool
@@ -258,8 +261,11 @@ This project uses standard Go tooling managed via `mise`:
 # Run lint, test, and build (default)
 mise run default
 
-# Run all linters (go fix, go vet, golangci-lint, licenses-check)
+# Run all linters (go fix, go vet, golangci-lint, licenses-check, mcp-inspector-lint)
 mise run lint
+
+# Run MCP tool schema strict lint check
+mise run mcp-inspector-lint
 
 # Run golangci-lint directly
 mise run golangci-lint

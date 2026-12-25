@@ -23,7 +23,7 @@ type DoToolOutput struct {
 
 // RegisterDo registers the git_iter_do tool on the given MCP server.
 func RegisterDo(server *mcpsdk.Server, cfg *config.Config) {
-	mcpsdk.AddTool(server, &mcpsdk.Tool{
+	addTool(server, &mcpsdk.Tool{
 		Name:        "git_iter_do",
 		Description: "Run an arbitrary command in each matching repository and return exit codes, stdout, and stderr",
 		Annotations: &mcpsdk.ToolAnnotations{

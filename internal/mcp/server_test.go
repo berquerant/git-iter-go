@@ -44,6 +44,38 @@ func decodeToolResult[T any](t *testing.T, res *mcpsdk.CallToolResult) T {
 	return out
 }
 
+func assertNoTypeArrays(t *testing.T, path string, node any) {
+	t.Helper()
+	switch v := node.(type) {
+	case map[string]any:
+		if typ, ok := v["type"]; ok {
+			_, isArray := typ.([]any)
+			assert.False(t, isArray, "schema at %s must not use array type: %v", path, typ)
+		}
+		for k, child := range v {
+			assertNoTypeArrays(t, path+"."+k, child)
+		}
+	case []any:
+		for _, child := range v {
+			assertNoTypeArrays(t, path+"[]", child)
+		}
+	}
+}
+
+func assertToolSchemasNormalized(t *testing.T, tool *mcpsdk.Tool) {
+	t.Helper()
+	for label, schema := range map[string]any{
+		tool.Name + ".inputSchema":  tool.InputSchema,
+		tool.Name + ".outputSchema": tool.OutputSchema,
+	} {
+		raw, err := json.Marshal(schema)
+		require.NoError(t, err, label)
+		var decoded any
+		require.NoError(t, json.Unmarshal(raw, &decoded), label)
+		assertNoTypeArrays(t, label, decoded)
+	}
+}
+
 func readOnlyToolAnnotations() *mcpsdk.ToolAnnotations {
 	return &mcpsdk.ToolAnnotations{
 		ReadOnlyHint:   true,
@@ -101,6 +133,7 @@ func TestMcpServer_ListTools(t *testing.T) {
 			tool, ok := gotTools[name]
 			if assert.True(t, ok, "expected tool %s", name) {
 				assert.Equal(t, want, tool.Annotations, "annotations mismatch for %s", name)
+				assertToolSchemasNormalized(t, tool)
 			}
 		}
 	})
@@ -130,6 +163,7 @@ func TestMcpServer_ListTools(t *testing.T) {
 			tool, ok := gotTools[name]
 			if assert.True(t, ok, "expected tool %s", name) {
 				assert.Equal(t, want, tool.Annotations, "annotations mismatch for %s", name)
+				assertToolSchemasNormalized(t, tool)
 			}
 		}
 	})

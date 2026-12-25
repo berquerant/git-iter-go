@@ -37,7 +37,7 @@ func listRepositories(ctx context.Context, cfg *config.Config, discovery RepoDis
 
 // RegisterList registers the git_iter_list tool on the given MCP server.
 func RegisterList(server *mcpsdk.Server, cfg *config.Config) {
-	mcpsdk.AddTool(server, &mcpsdk.Tool{
+	addTool(server, &mcpsdk.Tool{
 		Name:        "git_iter_list",
 		Description: "Discover and list git repositories under the configured or specified root directory",
 		Annotations: readOnlyToolAnnotations(),
