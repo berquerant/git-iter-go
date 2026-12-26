@@ -3,6 +3,7 @@ package runner_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -358,4 +359,41 @@ func TestPullRunner_SwitchBackSurvivesCancelledCtx(t *testing.T) {
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.True(t, fake.restoredCalled)
 	assert.NoError(t, fake.restoredCtxErr)
+}
+
+func TestPullRunner_WrapsBothPullAndSwitchBackErrors(t *testing.T) {
+	t.Parallel()
+
+	wantPullErr := errors.New("network failure")
+	wantSwitchBackErr := errors.New("checkout conflict")
+
+	fake := newCustomFakeRunner()
+	fake.on("branch", func(_ []string, stdout, _ io.Writer) error {
+		_, _ = fmt.Fprintln(stdout, "feature")
+		return nil
+	})
+	fake.on("symbolic-ref", func(_ []string, stdout, _ io.Writer) error {
+		_, _ = fmt.Fprintln(stdout, "origin/main")
+		return nil
+	})
+	fake.on("pull", func(_ []string, _, _ io.Writer) error {
+		return wantPullErr
+	})
+	fake.on("checkout", func(cmd []string, _, _ io.Writer) error {
+		if len(cmd) >= 3 && cmd[2] == "feature" {
+			return wantSwitchBackErr
+		}
+		return nil
+	})
+
+	p := &runner.PullRunner{
+		SwitchDefault: true,
+		SwitchBack:    true,
+		Inner:         fake,
+	}
+
+	var stdout, stderr bytes.Buffer
+	err := p.Run(context.Background(), "/repo", nil, &stdout, &stderr)
+	require.ErrorIs(t, err, wantPullErr)
+	require.ErrorIs(t, err, wantSwitchBackErr)
 }

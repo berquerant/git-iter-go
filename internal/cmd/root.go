@@ -43,7 +43,7 @@ func ConfigFromContext(ctx context.Context) *config.Config {
 	return v
 }
 
-// OutModeFromContext retrieves the output mode ("text" or "json") from ctx.
+// OutModeFromContext retrieves the output mode ("text", "json", or "markdown"/"md") from ctx.
 // Returns "text" when not set.
 func OutModeFromContext(ctx context.Context) string {
 	v, _ := ctx.Value(outModeKey{}).(string)

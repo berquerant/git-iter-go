@@ -5,10 +5,8 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log/slog"
 	"sync"
 	"time"
-	"uuid"
 
 	"github.com/berquerant/git-iter-go/internal/output"
 	"github.com/berquerant/git-iter-go/internal/runner"
@@ -83,48 +81,19 @@ func (e *Executor) Run(ctx context.Context, tasks []Task) error {
 		wg.Go(func() {
 			defer sem.Release(1)
 
-			taskCtx := ctx
-			if e.Timeout > 0 {
-				var taskCancel context.CancelFunc
-				taskCtx, taskCancel = context.WithTimeout(ctx, e.Timeout)
-				defer taskCancel()
-			}
-
 			r := e.Runner
 			if task.Runner != nil {
 				r = task.Runner
 			}
 
-			taskID := uuid.New().String()
-			slog.DebugContext(taskCtx, "exec start", "id", taskID, "dir", task.Dir, "command", task.Command)
-			runErr := r.Run(taskCtx, task.Dir, task.Command, stdout, stderr)
-			exitCode := output.ExitCodeFrom(runErr)
-
-			if runErr != nil {
-				taskErr := &runner.TaskError{
-					Dir:      task.Dir,
-					Command:  task.Command,
-					ExitCode: exitCode,
-					Err:      runErr,
-				}
-				if e.FailFast {
-					slog.ErrorContext(ctx, "exec failed (aborting)",
-						"id", taskID, "dir", task.Dir, "command", task.Command,
-						"exit_code", exitCode, "err", taskErr)
-				} else {
-					slog.WarnContext(ctx, "exec failed",
-						"id", taskID, "dir", task.Dir, "command", task.Command,
-						"exit_code", exitCode, "err", taskErr)
-				}
-
+			_, taskErr := output.RunLoggedTask(ctx, task.Dir, task.Command, r, e.Timeout, e.FailFast, stdout, stderr)
+			if taskErr != nil {
 				mu.Lock()
 				errs = append(errs, taskErr)
 				mu.Unlock()
 				if e.FailFast {
 					cancel()
 				}
-			} else {
-				slog.DebugContext(ctx, "exec success", "id", taskID, "dir", task.Dir, "exit_code", 0)
 			}
 		})
 	}

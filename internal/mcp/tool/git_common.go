@@ -7,6 +7,7 @@ import (
 	"github.com/berquerant/git-iter-go/internal/config"
 	"github.com/berquerant/git-iter-go/internal/git"
 	"github.com/berquerant/git-iter-go/internal/output"
+	"github.com/berquerant/git-iter-go/internal/runner"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -16,6 +17,7 @@ type gitCommandToolParams struct {
 	Exec        ProcessExecInput
 	validate    func() error
 	commandFunc func(g *git.Command) []string
+	runnerFunc  func(path, root string) runner.Runner
 }
 
 func executeGitCommandTool(ctx context.Context, cfg *config.Config, p gitCommandToolParams) ([]output.Result, error) {
@@ -45,7 +47,21 @@ func executeGitCommandTool(ctx context.Context, cfg *config.Config, p gitCommand
 	g := git.New(cfg.GitCommandOrFallback(), nil)
 	cmd := p.commandFunc(g)
 
-	tasks := buildProcessTasks(paths, root, cmd)
+	var tasks []output.Task
+	if p.runnerFunc != nil {
+		tasks = make([]output.Task, len(paths))
+		for i, path := range paths {
+			tasks[i] = output.Task{
+				RepoAbsPath: path,
+				ReposRoot:   root,
+				Dir:         path,
+				Command:     cmd,
+				Runner:      p.runnerFunc(path, root),
+			}
+		}
+	} else {
+		tasks = buildProcessTasks(paths, root, cmd)
+	}
 	return executeTasksCollect(ctx, tasks, resolveProcs(p.Exec.MaxProcs, cfg), timeout)
 }
 

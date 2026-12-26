@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/berquerant/git-iter-go/internal/git"
 	"github.com/berquerant/git-iter-go/internal/repo"
 	"github.com/berquerant/git-iter-go/testutil"
 	"github.com/stretchr/testify/assert"
@@ -308,10 +309,11 @@ func TestRemoteURLFilterFinder_Errors(t *testing.T) {
 }
 
 type fakeBranchChecker struct {
-	currentMap map[string]string
-	defaultMap map[string]string
-	currentErr error
-	defaultErr error
+	currentMap    map[string]string
+	defaultMap    map[string]string
+	defaultErrMap map[string]error
+	currentErr    error
+	defaultErr    error
 }
 
 func (f *fakeBranchChecker) CurrentBranch(_ context.Context, dir string) (string, error) {
@@ -322,6 +324,9 @@ func (f *fakeBranchChecker) CurrentBranch(_ context.Context, dir string) (string
 }
 
 func (f *fakeBranchChecker) ResolveDefaultBranch(_ context.Context, dir string) (string, error) {
+	if err, ok := f.defaultErrMap[dir]; ok {
+		return "", err
+	}
 	if f.defaultErr != nil {
 		return "", f.defaultErr
 	}
@@ -364,6 +369,55 @@ func TestDefaultBranchFilterFinder(t *testing.T) {
 		{
 			name: "neither passes all through",
 			want: paths,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			base := &testutil.FakeFinder{Paths: paths}
+			f := repo.NewDefaultBranchFilterFinder(base, checker, tt.defaultBranchOnly, tt.notDefaultBranchOnly)
+			got, err := f.Find(context.Background())
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestDefaultBranchFilterFinder_SkipsUnknownDefaultBranch(t *testing.T) {
+	t.Parallel()
+
+	paths := []string{"/repos/on-default", "/repos/no-default", "/repos/on-feature"}
+	checker := &fakeBranchChecker{
+		currentMap: map[string]string{
+			"/repos/on-default": "main",
+			"/repos/no-default": "develop",
+			"/repos/on-feature": "feat/xyz",
+		},
+		defaultMap: map[string]string{
+			"/repos/on-default": "main",
+			"/repos/on-feature": "main",
+		},
+		defaultErrMap: map[string]error{
+			"/repos/no-default": git.ErrDefaultBranchNotFound,
+		},
+	}
+
+	tests := []struct {
+		name                 string
+		defaultBranchOnly    bool
+		notDefaultBranchOnly bool
+		want                 []string
+	}{
+		{
+			name:              "default branch only skips repo without default branch",
+			defaultBranchOnly: true,
+			want:              []string{"/repos/on-default"},
+		},
+		{
+			name:                 "not default branch only skips repo without default branch",
+			notDefaultBranchOnly: true,
+			want:                 []string{"/repos/on-feature"},
 		},
 	}
 

@@ -2,8 +2,12 @@ package repo
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"regexp"
 	"strings"
+
+	"github.com/berquerant/git-iter-go/internal/git"
 )
 
 // FilteredFinder wraps another Finder and keeps only paths that match Pattern.
@@ -182,6 +186,10 @@ func (f *DefaultBranchFilterFinder) Find(ctx context.Context) ([]string, error) 
 		}
 		def, err := f.Checker.ResolveDefaultBranch(ctx, p)
 		if err != nil {
+			if errors.Is(err, git.ErrDefaultBranchNotFound) {
+				slog.WarnContext(ctx, "skipping repository without determinable default branch", "dir", p, "err", err)
+				continue
+			}
 			return nil, err
 		}
 		isDefault := current != "" && def != "" && current == def

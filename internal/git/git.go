@@ -4,6 +4,7 @@ package git
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -15,6 +16,10 @@ import (
 
 	"github.com/berquerant/git-iter-go/internal/set"
 )
+
+// ErrDefaultBranchNotFound is returned by ResolveDefaultBranch when none of the
+// default branch heuristics (origin/HEAD, init.defaultBranch, main, master) match.
+var ErrDefaultBranchNotFound = errors.New("unable to determine default branch")
 
 // IsRepo reports whether dir contains a ".git" entry (file or directory).
 func IsRepo(dir string) bool {
@@ -194,7 +199,7 @@ func (c *Command) ResolveDefaultBranch(ctx context.Context, dir string) (string,
 		return "master", nil
 	}
 
-	return "", fmt.Errorf("unable to determine default branch")
+	return "", ErrDefaultBranchNotFound
 }
 
 // CloneCmd constructs argv for "git clone -- <uri> <dir>" with the given URI and destination directory.

@@ -19,6 +19,7 @@ type (
 var (
 	ExitCodeFrom     = common.ExitCodeFrom
 	RelPath          = common.RelPath
+	RunLoggedTask    = common.RunLoggedTask
 	ExecuteTask      = common.ExecuteTask
 	ExecuteTasksCore = common.ExecuteTasksCore
 )
