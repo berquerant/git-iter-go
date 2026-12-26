@@ -6,18 +6,6 @@
   "lockFileMaintenance": {
     "enabled": true
   },
-  "packageRules": [
-    {
-      "addLabels": [
-        "go"
-      ],
-      "description": "Group go dependencies",
-      "groupName": "go({{updateType}})",
-      "matchDatasources": [
-        "go"
-      ]
-    }
-  ],
   "postUpdateOptions": [
     "gomodTidy"
   ]
