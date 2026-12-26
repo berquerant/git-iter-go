@@ -1,9 +1,6 @@
 package tool
 
 import (
-	"context"
-	"fmt"
-
 	"github.com/berquerant/git-iter-go/internal/config"
 	"github.com/berquerant/git-iter-go/internal/git"
 	"github.com/berquerant/git-iter-go/internal/output"
@@ -26,60 +23,33 @@ type LsFilesToolOutput struct {
 
 // RegisterLsFiles registers the git_iter_ls_files tool on the given MCP server.
 func RegisterLsFiles(server *mcpsdk.Server, cfg *config.Config) {
-	addTool(server, &mcpsdk.Tool{
-		Name:        "git_iter_ls_files",
-		Description: "Run git ls-files across matching repositories with prefixed output paths",
-		Annotations: readOnlyToolAnnotations(),
-	}, func(
-		ctx context.Context,
-		_ *mcpsdk.CallToolRequest,
-		in LsFilesToolInput,
-	) (*mcpsdk.CallToolResult, LsFilesToolOutput, error) {
-		if err := validateLsFilesFlags(in.LsFilesFlags); err != nil {
-			return nil, LsFilesToolOutput{}, err
-		}
-
-		finder, root, err := buildFinder(cfg, finderParams{
-			Discovery: in.RepoDiscoveryInput,
-		})
-		if err != nil {
-			return nil, LsFilesToolOutput{}, err
-		}
-
-		paths, err := finder.Find(ctx)
-		if err != nil {
-			return nil, LsFilesToolOutput{}, fmt.Errorf("find repositories: %w", err)
-		}
-
-		timeout, err := resolveTimeout(in.Timeout, cfg)
-		if err != nil {
-			return nil, LsFilesToolOutput{}, err
-		}
-
-		g := git.New(cfg.GitCommandOrFallback(), nil)
-		gitLsFilesCmd := g.LsFilesCmd(in.LsFilesFlags...)
-
-		tasks := make([]output.Task, len(paths))
-		for i, p := range paths {
-			tasks[i] = output.Task{
-				RepoAbsPath: p,
-				ReposRoot:   root,
-				Dir:         p,
-				Command:     gitLsFilesCmd,
-				Runner: &runner.PathPrefixRunner{
-					Inner:    runner.ProcessRunner{},
-					RepoPath: p,
-					AbsPath:  in.AbsPath,
-					Root:     root,
+	registerGitCmdTool(
+		server,
+		cfg,
+		"git_iter_ls_files",
+		"Run git ls-files across matching repositories with prefixed output paths",
+		func(in LsFilesToolInput) gitCommandToolParams {
+			return gitCommandToolParams{
+				Discovery: in.RepoDiscoveryInput,
+				Exec:      in.ProcessExecInput,
+				validate: func() error {
+					return validateLsFilesFlags(in.LsFilesFlags)
+				},
+				commandFunc: func(g *git.Command) []string {
+					return g.LsFilesCmd(in.LsFilesFlags...)
+				},
+				runnerFunc: func(path, root string) runner.Runner {
+					return &runner.PathPrefixRunner{
+						Inner:    runner.ProcessRunner{},
+						RepoPath: path,
+						AbsPath:  in.AbsPath,
+						Root:     root,
+					}
 				},
 			}
-		}
-
-		results, err := executeTasksCollect(ctx, tasks, resolveProcs(in.MaxProcs, cfg), timeout)
-		if err != nil {
-			return nil, LsFilesToolOutput{}, err
-		}
-
-		return nil, LsFilesToolOutput{Results: results}, nil
-	})
+		},
+		func(results []output.Result) LsFilesToolOutput {
+			return LsFilesToolOutput{Results: results}
+		},
+	)
 }

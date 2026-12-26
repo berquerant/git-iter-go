@@ -196,7 +196,7 @@ func TestCommand_ResolveDefaultBranch(t *testing.T) {
 			c := git.New("git", fake)
 			branch, err := c.ResolveDefaultBranch(context.Background(), "/repo")
 			if tt.wantErr {
-				require.Error(t, err)
+				require.ErrorIs(t, err, git.ErrDefaultBranchNotFound)
 				return
 			}
 			require.NoError(t, err)

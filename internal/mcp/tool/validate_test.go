@@ -20,6 +20,7 @@ func TestValidateGrepArgs(t *testing.T) {
 	}{
 		{name: "simple pattern", args: []string{"hello"}, wantErr: false},
 		{name: "safe flags", args: []string{"-n", "-i", "--heading", "foo"}, wantErr: false},
+		{name: "numeric context shorthand", args: []string{"-3", "-A2", "-B", "2", "--max-count=5", "foo"}, wantErr: false},
 		{name: "dash-e with O in pattern", args: []string{"-eO", "bar"}, wantErr: false},
 		{name: "dash-e separate arg with -O", args: []string{"-e", "-O", "bar"}, wantErr: false},
 		{name: "forbidden after double dash is positional", args: []string{"--", "-O", "--no-index"}, wantErr: false},
@@ -27,11 +28,18 @@ func TestValidateGrepArgs(t *testing.T) {
 		{name: "reject attached -O", args: []string{"-Osh", "foo"}, wantErr: true},
 		{name: "reject bundled -nO", args: []string{"-nOsh", "foo"}, wantErr: true},
 		{name: "reject --open-files-in-pager", args: []string{"--open-files-in-pager=sh", "foo"}, wantErr: true},
+		{name: "reject abbreviated --open-files", args: []string{"--open-files=sh", "foo"}, wantErr: true},
 		{name: "reject --no-index", args: []string{"--no-index", "foo", "/etc/passwd"}, wantErr: true},
+		{name: "reject abbreviated --no-ind", args: []string{"--no-ind", "foo", "/etc/passwd"}, wantErr: true},
 		{name: "reject -f", args: []string{"-f", "/etc/passwd"}, wantErr: true},
 		{name: "reject --file", args: []string{"--file=/etc/passwd"}, wantErr: true},
 		{name: "reject --textconv", args: []string{"--textconv", "foo"}, wantErr: true},
+		{name: "reject abbreviated --textc", args: []string{"--textc", "foo"}, wantErr: true},
 		{name: "reject --ext-diff", args: []string{"--ext-diff", "foo"}, wantErr: true},
+		{name: "reject abbreviated --ext-d", args: []string{"--ext-d", "foo"}, wantErr: true},
+		{name: "reject smuggling after attached-only short flag -A", args: []string{"-A", "--no-index", "foo"}, wantErr: true},
+		{name: "reject unknown long flag by default", args: []string{"--unknown-flag", "foo"}, wantErr: true},
+		{name: "reject unknown short flag by default", args: []string{"-Z", "foo"}, wantErr: true},
 	}
 
 	for _, tc := range tests {
@@ -56,13 +64,21 @@ func TestValidateDiffFlags(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "safe flags", flags: []string{"--stat", "--cached", "HEAD~1"}, wantErr: false},
+		{name: "safe short and value flags", flags: []string{"-U5", "-M50%", "--diff-filter=AM", "--output-indicator-old", "-", "-S", "-foo"}, wantErr: false},
 		{name: "output-indicator allowed", flags: []string{"--output-indicator-new=+"}, wantErr: false},
-		{name: "after double dash allowed", flags: []string{"--", "--output=/tmp/x"}, wantErr: false},
+		{name: "after double dash allowed", flags: []string{"--", "--output=/tmp/x", "-O/etc/passwd"}, wantErr: false},
 		{name: "reject --output=", flags: []string{"--output=/tmp/evil"}, wantErr: true},
 		{name: "reject --output separate", flags: []string{"--output", "/tmp/evil"}, wantErr: true},
+		{name: "reject abbreviated --outp", flags: []string{"--outp=/tmp/evil"}, wantErr: true},
+		{name: "reject -O orderfile attached", flags: []string{"-O/etc/passwd"}, wantErr: true},
+		{name: "reject -O orderfile separate", flags: []string{"-O", "/etc/passwd"}, wantErr: true},
+		{name: "reject bundled -pO", flags: []string{"-pO/etc/passwd"}, wantErr: true},
 		{name: "reject --no-index", flags: []string{"--no-index", "/a", "/b"}, wantErr: true},
+		{name: "reject abbreviated --no-ind", flags: []string{"--no-ind", "/a", "/b"}, wantErr: true},
 		{name: "reject --ext-diff", flags: []string{"--ext-diff"}, wantErr: true},
 		{name: "reject --textconv", flags: []string{"--textconv"}, wantErr: true},
+		{name: "reject smuggling after attached-only short flag -M", flags: []string{"-M", "--no-index"}, wantErr: true},
+		{name: "reject unknown flag by default", flags: []string{"--unknown-diff-flag"}, wantErr: true},
 	}
 
 	for _, tc := range tests {
@@ -87,11 +103,15 @@ func TestValidateLsFilesFlags(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "safe flags", flags: []string{"-o", "--exclude-standard"}, wantErr: false},
+		{name: "safe exclude and format separate arg", flags: []string{"--exclude", "-foo", "--format", "%(path)"}, wantErr: false},
 		{name: "dash-x with X pattern", flags: []string{"-xX", "-o"}, wantErr: false},
 		{name: "dash-x separate arg -X", flags: []string{"-x", "-X"}, wantErr: false},
 		{name: "reject -X", flags: []string{"-X", "/etc/passwd"}, wantErr: true},
 		{name: "reject --exclude-from", flags: []string{"--exclude-from=/etc/passwd"}, wantErr: true},
+		{name: "reject abbreviated --exclude-fr", flags: []string{"--exclude-fr=/etc/passwd"}, wantErr: true},
+		{name: "reject --exclude-per-directory", flags: []string{"--exclude-per-directory=.gitignore"}, wantErr: true},
 		{name: "reject --no-index", flags: []string{"--no-index"}, wantErr: true},
+		{name: "reject unknown flag by default", flags: []string{"--unknown-ls-flag"}, wantErr: true},
 	}
 
 	for _, tc := range tests {
@@ -110,9 +130,30 @@ func TestValidateLsFilesFlags(t *testing.T) {
 func TestValidateStatusFlags(t *testing.T) {
 	t.Parallel()
 
-	assert.NoError(t, validateStatusFlags([]string{"--short", "--branch"}))
-	assert.Error(t, validateStatusFlags([]string{"--output=/tmp/evil"}))
-	assert.Error(t, validateStatusFlags([]string{"--no-index"}))
+	tests := []struct {
+		name    string
+		flags   []string
+		wantErr bool
+	}{
+		{name: "safe flags", flags: []string{"--short", "--branch", "-uno", "--porcelain=v2", "--null"}, wantErr: false},
+		{name: "reject --output=", flags: []string{"--output=/tmp/evil"}, wantErr: true},
+		{name: "reject --no-index", flags: []string{"--no-index"}, wantErr: true},
+		{name: "reject abbreviated --no-ind", flags: []string{"--no-ind"}, wantErr: true},
+		{name: "reject smuggling after -u", flags: []string{"-u", "--no-index"}, wantErr: true},
+		{name: "reject unknown flag by default", flags: []string{"--unknown-status-flag"}, wantErr: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := validateStatusFlags(tc.flags)
+			if tc.wantErr {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
 }
 
 func TestResolveReposRoot(t *testing.T) {

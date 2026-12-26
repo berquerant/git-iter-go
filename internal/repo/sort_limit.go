@@ -1,8 +1,9 @@
 package repo
 
 import (
+	"cmp"
 	"context"
-	"sort"
+	"slices"
 )
 
 // SortedFinder wraps another Finder and sorts repository paths.
@@ -20,14 +21,13 @@ func (f *SortedFinder) Find(ctx context.Context) ([]string, error) {
 	if len(paths) <= 1 {
 		return paths, nil
 	}
-	res := make([]string, len(paths))
-	copy(res, paths)
+	res := slices.Clone(paths)
 	if f.Reverse {
-		sort.Slice(res, func(i, j int) bool {
-			return res[i] > res[j]
+		slices.SortFunc(res, func(a, b string) int {
+			return cmp.Compare(b, a)
 		})
 	} else {
-		sort.Strings(res)
+		slices.Sort(res)
 	}
 	return res, nil
 }

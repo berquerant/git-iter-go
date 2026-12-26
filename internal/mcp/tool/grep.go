@@ -1,7 +1,6 @@
 package tool
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/berquerant/git-iter-go/internal/config"
@@ -26,63 +25,36 @@ type GrepToolOutput struct {
 
 // RegisterGrep registers the git_iter_grep tool on the given MCP server.
 func RegisterGrep(server *mcpsdk.Server, cfg *config.Config) {
-	addTool(server, &mcpsdk.Tool{
-		Name:        "git_iter_grep",
-		Description: "Run git grep across matching repositories with prefixed output paths",
-		Annotations: readOnlyToolAnnotations(),
-	}, func(
-		ctx context.Context,
-		_ *mcpsdk.CallToolRequest,
-		in GrepToolInput,
-	) (*mcpsdk.CallToolResult, GrepToolOutput, error) {
-		if len(in.GrepArgs) == 0 {
-			return nil, GrepToolOutput{}, fmt.Errorf("grep_args is required")
-		}
-		if err := validateGrepArgs(in.GrepArgs); err != nil {
-			return nil, GrepToolOutput{}, err
-		}
-
-		finder, root, err := buildFinder(cfg, finderParams{
-			Discovery: in.RepoDiscoveryInput,
-		})
-		if err != nil {
-			return nil, GrepToolOutput{}, err
-		}
-
-		paths, err := finder.Find(ctx)
-		if err != nil {
-			return nil, GrepToolOutput{}, fmt.Errorf("find repositories: %w", err)
-		}
-
-		timeout, err := resolveTimeout(in.Timeout, cfg)
-		if err != nil {
-			return nil, GrepToolOutput{}, err
-		}
-
-		g := git.New(cfg.GitCommandOrFallback(), nil)
-		gitGrepCmd := g.GrepCmd(in.GrepArgs...)
-
-		tasks := make([]output.Task, len(paths))
-		for i, p := range paths {
-			tasks[i] = output.Task{
-				RepoAbsPath: p,
-				ReposRoot:   root,
-				Dir:         p,
-				Command:     gitGrepCmd,
-				Runner: &runner.GrepRunner{
-					Inner:    runner.ProcessRunner{},
-					RepoPath: p,
-					AbsPath:  in.AbsPath,
-					Root:     root,
+	registerGitCmdTool(
+		server,
+		cfg,
+		"git_iter_grep",
+		"Run git grep across matching repositories with prefixed output paths",
+		func(in GrepToolInput) gitCommandToolParams {
+			return gitCommandToolParams{
+				Discovery: in.RepoDiscoveryInput,
+				Exec:      in.ProcessExecInput,
+				validate: func() error {
+					if len(in.GrepArgs) == 0 {
+						return fmt.Errorf("grep_args is required")
+					}
+					return validateGrepArgs(in.GrepArgs)
+				},
+				commandFunc: func(g *git.Command) []string {
+					return g.GrepCmd(in.GrepArgs...)
+				},
+				runnerFunc: func(path, root string) runner.Runner {
+					return &runner.GrepRunner{
+						Inner:    runner.ProcessRunner{},
+						RepoPath: path,
+						AbsPath:  in.AbsPath,
+						Root:     root,
+					}
 				},
 			}
-		}
-
-		results, err := executeTasksCollect(ctx, tasks, resolveProcs(in.MaxProcs, cfg), timeout)
-		if err != nil {
-			return nil, GrepToolOutput{}, err
-		}
-
-		return nil, GrepToolOutput{Results: results}, nil
-	})
+		},
+		func(results []output.Result) GrepToolOutput {
+			return GrepToolOutput{Results: results}
+		},
+	)
 }

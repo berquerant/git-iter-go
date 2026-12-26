@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"sync"
 	"time"
@@ -13,8 +14,17 @@ import (
 	"golang.org/x/sync/semaphore"
 )
 
-// ExecuteTask runs a single task, emitting logs and returning the Result and error.
-func ExecuteTask(ctx context.Context, task Task, timeout time.Duration, failFast bool) (Result, error) {
+// RunLoggedTask executes r in dir with optional timeout, correlation UUID logging,
+// and TaskError wrapping, writing process output to stdout/stderr.
+func RunLoggedTask(
+	ctx context.Context,
+	dir string,
+	command []string,
+	r runner.Runner,
+	timeout time.Duration,
+	failFast bool,
+	stdout, stderr io.Writer,
+) (int, error) {
 	taskCtx := ctx
 	if timeout > 0 {
 		var taskCancel context.CancelFunc
@@ -22,37 +32,42 @@ func ExecuteTask(ctx context.Context, task Task, timeout time.Duration, failFast
 		defer taskCancel()
 	}
 
-	r := task.Runner
 	if r == nil {
 		r = runner.ProcessRunner{}
 	}
 
 	taskID := uuid.New().String()
-	slog.DebugContext(taskCtx, "exec start", "id", taskID, "dir", task.Dir, "command", task.Command)
-	var stdout, stderr bytes.Buffer
-	runErr := r.Run(taskCtx, task.Dir, task.Command, &stdout, &stderr)
+	slog.DebugContext(taskCtx, "exec start", "id", taskID, "dir", dir, "command", command)
+	runErr := r.Run(taskCtx, dir, command, stdout, stderr)
 	exitCode := ExitCodeFrom(runErr)
 
 	var taskErr error
 	if runErr != nil {
 		taskErr = &runner.TaskError{
-			Dir:      task.Dir,
-			Command:  task.Command,
+			Dir:      dir,
+			Command:  command,
 			ExitCode: exitCode,
 			Err:      runErr,
 		}
 		if failFast {
 			slog.ErrorContext(ctx, "exec failed (aborting)",
-				"id", taskID, "dir", task.Dir, "command", task.Command,
+				"id", taskID, "dir", dir, "command", command,
 				"exit_code", exitCode, "err", taskErr)
 		} else {
 			slog.WarnContext(ctx, "exec failed",
-				"id", taskID, "dir", task.Dir, "command", task.Command,
+				"id", taskID, "dir", dir, "command", command,
 				"exit_code", exitCode, "err", taskErr)
 		}
 	} else {
-		slog.DebugContext(ctx, "exec success", "id", taskID, "dir", task.Dir, "exit_code", 0)
+		slog.DebugContext(ctx, "exec success", "id", taskID, "dir", dir, "exit_code", 0)
 	}
+	return exitCode, taskErr
+}
+
+// ExecuteTask runs a single task, emitting logs and returning the Result and error.
+func ExecuteTask(ctx context.Context, task Task, timeout time.Duration, failFast bool) (Result, error) {
+	var stdout, stderr bytes.Buffer
+	exitCode, taskErr := RunLoggedTask(ctx, task.Dir, task.Command, task.Runner, timeout, failFast, &stdout, &stderr)
 
 	res := Result{
 		RepoAbsPath: task.RepoAbsPath,

@@ -17,7 +17,7 @@ func NewMcpCmd() *cobra.Command {
 		Short: "Run as an MCP (Model Context Protocol) server over stdio",
 		Long: `Run git-iter as a Model Context Protocol (MCP) server communicating over stdin/stdout.
 
-Exposes tools for LLMs/MCP clients to discover repositories, inspect status, diff, and grep code.
+Exposes tools for LLMs/MCP clients to discover repositories, list files, inspect status, diff, and grep code.
 Mutating tools ("git_iter_do" and "git_iter_get")
 are disabled by default for security, and can be enabled with --enable-do and --enable-get.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {

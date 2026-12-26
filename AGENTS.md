@@ -17,6 +17,7 @@ This document provides guidance for AI agents working on this codebase.
 ├── NOTICE                             # Third-party notices generated via go-licenses
 ├── notice-template.md                 # Template used to generate NOTICE
 ├── mise.toml                          # Tool definitions (Go, golangci-lint, go-licenses) and task runner
+├── renovate.json                      # Renovate dependency update configuration
 ├── bin/
 │   └── check-mcp-inspector.sh         # Strict MCP tool schema check via @modelcontextprotocol/inspector
 ├── cmd/
@@ -37,6 +38,7 @@ This document provides guidance for AI agents working on this codebase.
 │   │   ├── diff.go                    # "diff" subcommand: git diff across matched repos
 │   │   ├── mcp.go                     # "mcp" subcommand: Model Context Protocol (MCP) server CLI wiring
 │   │   ├── version.go                 # "version" subcommand: display build version, commit, date
+│   │   ├── doc.go                     # Structured CLI Long help documentation builder
 │   │   ├── parse.go                   # Finder builder & parse package type aliases
 │   │   ├── runner.go                  # Aliases to internal/cmd/runner functions
 │   │   ├── parse/                     # CLI argument parsing package
@@ -60,6 +62,7 @@ This document provides guidance for AI agents working on this codebase.
 │   │       ├── common.go              # Shared finder, timeout, and execution helpers
 │   │       ├── git_common.go          # Shared git command tool registration helper
 │   │       ├── schema.go              # JSON schema normalization and addTool registration helper
+│   │       ├── validate.go            # Allowlist git flag validation & repos_root containment checks
 │   │       ├── list.go                # git_iter_list tool
 │   │       ├── get.go                 # git_iter_get tool
 │   │       ├── do.go                  # git_iter_do tool
@@ -80,10 +83,10 @@ This document provides guidance for AI agents working on this codebase.
 │   │   └── ls_files.go                # ls-files specific formatting (WriteLsFiles, WriteLsFilesSummary, ParseResultFiles)
 │   ├── output/                        # Structured output handling (JSONL & Markdown)
 │   │   ├── output.go                  # Aliases to subpackages (common, jsonl, markdown)
-│   │   ├── common/                    # Common DTOs and execution primitives (Result, Task, RelPath, ExecuteTasksCore)
+│   │   ├── common/                    # Common DTOs and execution primitives (Result, Task, RelPath, RunLoggedTask, ExecuteTasksCore)
 │   │   │   ├── types.go               # Result, RepoResult, FileResult, Task DTOs
 │   │   │   ├── path.go                # Path and exit code helpers (RelPath, ExitCodeFrom)
-│   │   │   └── exec.go                # Concurrent task execution primitives (ExecuteTask, ExecuteTasksCore)
+│   │   │   └── exec.go                # Concurrent task execution primitives (RunLoggedTask, ExecuteTask, ExecuteTasksCore)
 │   │   ├── jsonl/                     # JSON Lines output serialization and executors
 │   │   │   ├── write.go               # WriteJSONL, WriteRepoJSONL, WriteFileJSONL
 │   │   │   └── executor.go            # JSONLExecutor, FileJSONLExecutor
@@ -92,14 +95,17 @@ This document provides guidance for AI agents working on this codebase.
 │   │       └── executor.go            # MarkdownExecutor, LsFilesMarkdownExecutor
 │   ├── repo/                          # Repository discovery and path filtering
 │   │   ├── repo.go                    # Finder interface, StdinFinder, scanning helpers
+│   │   ├── build.go                   # FinderOptions and BuildFinder pipeline constructor
 │   │   ├── fs.go                      # FilesystemFinder, CommandFinder, NewFinder, IsGitRepo
 │   │   ├── filter.go                  # FilteredFinder, StatusFilterFinder, RemoteURLFilterFinder, DefaultBranchFilterFinder, BranchFilterFinder
 │   │   └── sort_limit.go              # SortedFinder, LimitedFinder
-│   └── runner/                        # Process execution abstraction
-│       ├── runner.go                  # Runner interface, ProcessRunner, PathPrefixRunner (GrepRunner)
-│       ├── pull.go                    # PullRunner: git pull with default branch checkout & restoration
-│       ├── fetch.go                   # FetchRunner: git fetch with optional default branch restriction
-│       └── error.go                   # TaskError: structured execution error with repo/cmd/exit code
+│   ├── runner/                        # Process execution abstraction
+│   │   ├── runner.go                  # Runner interface, ProcessRunner, PathPrefixRunner (GrepRunner)
+│   │   ├── pull.go                    # PullRunner: git pull with default branch checkout & restoration
+│   │   ├── fetch.go                   # FetchRunner: git fetch with optional default branch restriction
+│   │   └── error.go                   # TaskError: structured execution error with repo/cmd/exit code
+│   └── set/                           # Generic map-backed Set[T] utility
+│       └── set.go                     # Set[T] with New, Add, Delete, Has, Len, All, Values
 ├── testutil/
 │   └── testutil.go                    # FakeRunner and FakeFinder test doubles
 └── version/

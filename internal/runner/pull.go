@@ -84,7 +84,7 @@ func (p *PullRunner) Run(ctx context.Context, dir string, _ []string, stdout, st
 		defer cancel()
 		if switchBackErr := g.Checkout(restoreCtx, dir, origTarget, stderr); switchBackErr != nil {
 			if pullErr != nil {
-				return fmt.Errorf("pull error: %w; switch back to %q failed: %v", pullErr, origTarget, switchBackErr)
+				return fmt.Errorf("pull error: %w; switch back to %q failed: %w", pullErr, origTarget, switchBackErr)
 			}
 			return fmt.Errorf("switch back to %q: %w", origTarget, switchBackErr)
 		}
