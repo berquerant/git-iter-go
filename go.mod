@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/berquerant/structconfig v0.13.0
-	github.com/google/jsonschema-go v0.4.3
+	github.com/google/jsonschema-go v0.4.4
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
