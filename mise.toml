@@ -1,12 +1,10 @@
 [tools]
 go = "1.27.5"
-"go:github.com/google/go-licenses/v2" = "v2.0.1"
 golangci-lint = "2.16.0"
 node = "26.15.1"
 "npm:@modelcontextprotocol/inspector" = "2.20.0"
 
 [env]
-LICENSES_IGNORE = "github.com/berquerant/git-iter-go/"
 LICENSES_NOTICE = "NOTICE"
 TARGET = "./cmd/git-iter"
 
@@ -32,9 +30,7 @@ run = "go test -cover -race ./..."
 run = "go build -o bin/git-iter ${TARGET}"
 
 [tasks.licenses-gen]
-run = """
-go-licenses report ${TARGET} --ignore \"${LICENSES_IGNORE}\" --template notice-template.md > ${LICENSES_NOTICE}
-"""
+run = "./bin/license.sh report > ${LICENSES_NOTICE}"
 
 [tasks.licenses-diff]
 depends = ["licenses-gen"]
@@ -42,9 +38,7 @@ run = "git diff --exit-code ${LICENSES_NOTICE}"
 
 [tasks.licenses-check]
 depends = ["licenses-diff"]
-run = """
-go-licenses check ${TARGET} --ignore \"${LICENSES_IGNORE}\"
-"""
+run = "./bin/license.sh check"
 
 [tasks.licenses]
 depends = ["licenses-check"]
