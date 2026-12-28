@@ -16,10 +16,11 @@ This document provides guidance for AI agents working on this codebase.
 ├── LICENSE                            # License file
 ├── NOTICE                             # Third-party notices generated via go-licenses
 ├── notice-template.md                 # Template used to generate NOTICE
-├── mise.toml                          # Tool definitions (Go, golangci-lint, go-licenses) and task runner
+├── mise.toml                          # Tool definitions (Go, golangci-lint) and task runner
 ├── renovate.json                      # Renovate dependency update configuration
 ├── bin/
-│   └── check-mcp-inspector.sh         # Strict MCP tool schema check via @modelcontextprotocol/inspector
+│   ├── check-mcp-inspector.sh         # Strict MCP tool schema check via @modelcontextprotocol/inspector
+│   └── license.sh                     # Third-party license report/check helper (go tool go-licenses)
 ├── cmd/
 │   └── git-iter/
 │       └── main.go                    # Entrypoint (signal handling, root command invocation)
