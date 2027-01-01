@@ -23,7 +23,7 @@ jobs:
       - verify-tag
     permissions:
       contents: write # create GitHub releases and upload release assets
-    uses: berquerant/reusable-workflows/.github/workflows/goreleaser-release.yml@af028f175ea2fb2b8c69e5492613f0d8d74cab4c # v0.12.0
+    uses: berquerant/reusable-workflows/.github/workflows/goreleaser-release.yml@f338497081de0e43ac3a494946df7668c12d0960 # v0.15.0
     with:
       pre-release-command: go vet ./... && go test -race ./...
       version-package: github.com/berquerant/git-iter-go/version
