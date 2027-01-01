@@ -3,7 +3,7 @@ module github.com/berquerant/git-iter-go
 go 1.27.5
 
 require (
-	github.com/berquerant/structconfig v0.13.0
+	github.com/berquerant/structconfig v0.14.0
 	github.com/google/jsonschema-go v0.4.4
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/spf13/cobra v1.10.2
