@@ -16,14 +16,14 @@ jobs:
     name: Verify Release Tag
     permissions:
       contents: read
-    uses: berquerant/reusable-workflows/.github/workflows/verify-release-tag.yml@f338497081de0e43ac3a494946df7668c12d0960 # v0.15.0
+    uses: berquerant/reusable-workflows/.github/workflows/verify-release-tag.yml@bafba4b4a44b16f32b71113ac8003b03db5b4cb8 # v0.16.0
 
   release:
     needs:
       - verify-tag
     permissions:
       contents: write # create GitHub releases and upload release assets
-    uses: berquerant/reusable-workflows/.github/workflows/goreleaser-release.yml@f338497081de0e43ac3a494946df7668c12d0960 # v0.15.0
+    uses: berquerant/reusable-workflows/.github/workflows/goreleaser-release.yml@bafba4b4a44b16f32b71113ac8003b03db5b4cb8 # v0.16.0
     with:
       pre-release-command: go vet ./... && go test -race ./...
       version-package: github.com/berquerant/git-iter-go/version
